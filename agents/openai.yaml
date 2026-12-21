@@ -1,0 +1,4 @@
+interface:
+  display_name: "课堂手记"
+  short_description: "整理授权课堂回放与本地录音，制作可回听的讲义、教材和例题册"
+  default_prompt: "请用 $seu-study 整理我的课程材料，生成可回听的讲义、口头补充、自学教材、问答、例题册和考试引文，并列出待核对项。"

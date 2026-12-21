@@ -1,0 +1,167 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>课堂手记</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#173939;background:#f6f6f1;font:16px/1.8 system-ui,"Microsoft YaHei",sans-serif}header{background:#103a3b;color:white;padding:30px max(5%,(100% - 1120px)/2)}header small{color:#9ed8c2;letter-spacing:3px}h1,h2,h3,p{margin:0 0 .55em}h1{font-size:32px;line-height:1.35;margin:8px 0}h2{font-size:23px;line-height:1.5}h3{font-size:16px;margin:16px 0 4px;color:#137466}header div{opacity:.8}main{width:min(1120px,90%);margin:22px auto 140px}nav,.row,footer,.bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}button,input,select{font:inherit;color:inherit;padding:7px 14px;border-radius:8px;border:1px solid #d5dfda;background:white;cursor:pointer}input{flex:1;min-width:160px;cursor:text}button:hover,.active{background:#0e615b;color:white}nav{margin:16px 0}nav button{font-size:15px}article{background:white;border:1px solid #e1e6df;border-radius:15px;padding:24px;margin:15px 0;scroll-margin-top:15px}article:target{outline:2px solid #238475}.grid{display:grid;grid-template-columns:1fr 1fr;gap:24px}img{display:block;width:100%;border-radius:8px;border:1px solid #e1e6df}small,.muted,summary{color:#607672;font-size:14px}summary{cursor:pointer}blockquote{border-left:3px solid #d6a451;margin:10px 0 16px;padding:10px 18px;background:#fdf7e8;white-space:pre-wrap}p{white-space:pre-wrap;overflow-wrap:anywhere}a{color:#116e63}.play{border:0;background:#e2f3ed;color:#095e51;font-size:14px;padding:5px 10px;margin-right:8px}footer{position:fixed;bottom:0;background:#fff;width:100%;box-shadow:0 -3px 25px #17393912;justify-content:center;padding:12px;z-index:2}audio{width:min(95%,560px)}.bar{justify-content:space-between;margin-bottom:15px}section{min-width:0}details{margin-top:15px}.tag{color:#895319;font-size:14px}.count{margin-bottom:12px;color:#596e69}#more{display:block;margin:10px auto}#more[hidden]{display:none}@media(max-width:760px){.grid{grid-template-columns:1fr}article{padding:16px}h1{font-size:26px}button,select{font-size:14px;padding:6px 10px}nav{gap:5px}footer{gap:0}main{width:94%}}
+figure{margin:0 0 1rem}figure img{max-height:430px;object-fit:contain}figcaption{font-size:14px;color:#4e6968;line-height:1.6;margin-top:8px}
+#toc summary{color:#116e63;font-weight:600}#toc div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:6px;margin:12px 0}#toc button{text-align:left;font-size:14px}#toc button span{display:block;opacity:.8;font-size:12px}
+.gallery{position:sticky;top:10px}.gallery figure{margin:0}.gallery .row{justify-content:space-between;margin:8px 0}.gallery button{font-size:14px;padding:4px 10px}.gallery select{min-width:0;max-width:100%;font-size:14px;flex:1;padding:6px}#toc button{align-self:stretch;line-height:1.55}#toc div{max-height:55vh;overflow:auto}.number{font-variant-numeric:tabular-nums}
+@media(max-width:760px){.gallery{position:static}select{max-width:100%}}
+header a{color:#b6f1cf;font-size:14px}#qa>summary{color:#116e63;font-weight:600}
+select{max-width:100%}body{overflow-wrap:anywhere}article[aria-current]{outline:2px solid #238475}
+</style>
+<header><small>课堂手记　 /　 STUDY NOTES</small><h1></h1><div id="info"></div><a id="home" href="overview.html" hidden>学期总览</a></header>
+<main><div class="row"><input id="q" type="search" placeholder="搜索整学期的知识点、例题或老师原话" aria-label="搜索"><select aria-label="课次" id="lesson"><option value="">全部课次</option></select></div>
+<details id="toc" hidden><summary>按课次浏览</summary><div></div></details>
+<details id="qa" hidden><summary>复习问答 · 展开查看转写依据</summary><div></div></details>
+<nav></nav><div id="count" class="count" aria-live="polite"></div><div id="cards"></div><button id="more">继续阅读</button></main>
+<footer><span id="now" class="muted">选择时间即可回听</span><audio controls preload="none"></audio></footer>
+<script>
+const bundled={}; // embedded media
+const [meta,all,outline,questions]=__DATA__;
+const asset=p=>{
+ let src=bundled[p];if(!src)return p;
+ if(!src.startsWith('data:'))return src;
+ const [prefix,encoded]=src.split(',');
+ const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));
+ return bundled[p]=URL.createObjectURL(new Blob([bytes],{type:prefix.split(';')[0].slice(5)}));
+};
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
+const lessons=[...new Set(all.map(x=>x.lesson))], tabs=['逐页讲义','口头补充','自学教材','例题册','考试原话','AI 考点预测','待核对'];
+$('h1').textContent=meta.course;document.title=meta.course+' ｜ 课堂手记';
+$('#info').textContent=[meta.teacher,meta.term,lessons.length+' 个课次',all.filter(x=>x.analysis).length+' / '+all.length+' 段已整理'].join('　·　');
+const label=l=>l.replace(/^(\d{4}-\d{2}-\d{2})-(\d{2})(\d{2})-\d+$/,'$1 $2:$3');
+for(const l of lessons)$('#lesson').add(new Option(label(l),l));
+if(lessons.length>1){
+ $('#toc').hidden=false;
+ $('#toc div').innerHTML=lessons.map((l,i)=>{
+  const first=all.find(b=>b.lesson===l);
+  return '<button data-open="'+i+'"><span>'+(i+1)+'　'+esc(label(l))+'</span>'+esc(meta.lessonTitles?.[l]||first.analysis?.title||'课堂片段')+'</button>'
+ }).join('');
+}
+const fmt=t=>String(Math.floor(t/60)).padStart(2,'0')+':'+String(Math.floor(t%60)).padStart(2,'0');
+if(!Object.keys(bundled).length)$('#home').hidden=false;
+else $('#home').remove();
+if(questions.length){
+ $('#qa').hidden=false;
+ const byId=new Map(all.map(b=>[b.id,b]));
+ $('#qa div').innerHTML=questions.map(([q,a,refs])=>'<article><h2>'+esc(q)+'</h2><p>'+esc(a)+'</p>'+
+   refs.map(([id,t,s])=>'<blockquote>'+play(byId.get(id),t)+esc(s)+'<br><a href="#'+encodeURIComponent(id)+'">'+esc(byId.get(id).where)+'</a></blockquote>').join('')+'</article>').join('');
+}
+function words(v){
+ if(typeof v==='string')return [v];
+ if(!v||typeof v!=='object')return [];
+ return Object.entries(v).flatMap(([k,x])=>k==='file'||k==='figureFiles'?[]:words(x));
+}
+const searchText=new Map(all.map(b=>[b,words([b.slide,b.rows,b.analysis]).join('\n').toLowerCase()]));
+let mode=0,limit=12;
+function visible(b){
+ const a=b.analysis;
+ return [true,a?.extra?.length,a?.chapter,a?.examples?.length,a?.exam?.length,a?.predictions?.length,!a||a.review?.length||b.candidates.length][mode];
+}
+function play(b,t){return '<button class="play" data-time="'+Number(t)+'" data-lesson="'+esc(b.lesson)+'">▶ '+fmt(t)+'</button>'}
+function fields(obj){return Object.entries(obj||{}).filter(x=>x[1]).map(([k,v])=>'<h3>'+esc(k)+'</h3><p>'+esc(v)+'</p>').join('')}
+function card(b){
+ const a=b.analysis||{}, l='lessons/'+encodeURIComponent(b.lesson)+'/', details='<details><summary>查看对应转写 · 点击时间回听</summary>'+b.rows.map(r=>'<p>'+play(b,r.start)+esc(r.text)+'</p>').join('')+'</details>';
+ const picture=(file,caption)=>'<figure><a target="_blank" href="'+asset(l+esc(file))+'"><img alt="'+esc(caption||'课堂画面')+'" loading="lazy" src="'+asset(l+esc(file))+'"></a>'+(caption?'<figcaption>'+esc(caption)+'</figcaption>':'')+'</figure>';
+ const figs=a.figures||[];
+ const diagram=(f,i)=>'<div data-fig="'+i+'"'+(i?' hidden':'')+'>'+picture(f.file,f.caption)+(f.time!=null?play(b,f.time):'')+'</div>';
+ const gallery=figs=>figs.length>1?'<div class="gallery">'+figs.map(diagram).join('')+'<div class="row"><button data-step="-1" aria-label="上一张">← 上一张</button><select aria-label="选择配图" class="page-picker">'+figs.map((f,i)=>'<option value="'+i+'">'+(i+1)+'/'+figs.length+'　'+esc(f.caption.replace(/^[^·]* · /,''))+'</option>').join('')+'</select><button data-step="1" aria-label="下一张">下一张 →</button></div></div>':figs.map(f=>diagram(f,0)).join('');
+ const diagrams=gallery(figs);
+ const img=(b.image?picture(b.image):'')+diagrams;
+ const columns=(left,right)=>left?'<div class="grid"><section>'+left+'</section><section>'+right+'</section></div>':right;
+ const quote=q=>'<blockquote>'+play(b,b.rows.find(r=>r.text.includes(q))?.start??b.start)+esc(q)+'</blockquote>';
+ const text=fields({'老师讲解整理':a.note,'AI 通俗解释':a.plain})+(a.exam||[]).map(x=>'<h3>课堂强调 · '+esc(x.kind)+'</h3>'+quote(x.quote)).join('');
+ const content=[
+ columns(img+(b.slide?'<details><summary>课件文字</summary><p>'+esc(b.slide)+'</p></details>':''),(text||'<p>尚待整理，请先查看转写。</p>')+details),
+ (a.extra||[]).map(e=>'<p>'+esc(e.detail)+'</p>'+quote(e.quote)).join(''),
+ a.chapter?columns(diagrams,fields(a.chapter)):'',
+ (a.examples||[]).map(({figureFiles,...e})=>columns(figureFiles?gallery(figs.filter(f=>figureFiles.includes(f.file))):img,fields(e))).join('<hr>'),
+ (a.exam||[]).map(e=>'<h3>'+esc(e.kind)+'</h3>'+quote(e.quote)).join(''),
+ (a.predictions||[]).map(x=>'<div class="tag">AI 推测，非教师原话</div><p>'+esc(x)+'</p>').join(''),
+ (!b.analysis?'<p>未整理</p>':'')+(a.review||[]).map(x=>'<p>'+esc(x)+'</p>').join('')+b.candidates.map(quote).join('')
+ ][mode];
+ if(!content)return '';
+ return '<article id="'+esc(b.id)+'"><div class="bar"><small>'+esc(b.where)+'</small><div>'+play(b,b.start)+' <a href="'+asset(l+'audio.m4a')+'" download="录音.m4a" >录音</a> '+(b.page&&!b.keyframe&&!b.referenceOnly&&!b.pageLabel?'<a target="_blank" href="'+asset(l+'slides.pdf')+'#page='+b.page+'">课件 PDF</a>':'')+'</div></div><h2>'+esc(a.title||'课堂片段')+'</h2>'+content+(mode?details:'')+'</article>';
+}
+function show(){
+ $('nav').innerHTML=tabs.map((x,i)=>'<button data-mode="'+i+'" class="'+(mode===i?'active':'')+'">'+x+'</button>').join('');
+ const q=$('#q').value.toLowerCase().trim(), l=$('#lesson').value;
+ let list=all.filter(b=>visible(b)&&(!l||b.lesson===l)&&(!q||searchText.get(b).includes(q)));
+ const byId=new Map(list.map(b=>[b.id,b]));let headings={};
+ if(mode===2&&outline.length){
+   let seq=[];for(const part of outline){const ids=part.ids.filter(x=>byId.has(x));headings[ids[0]]=part;seq.push(...ids)}
+   list=[...new Set(seq.concat([...byId.keys()]))].map(x=>byId.get(x));
+ }
+ const n=list.length;let html='';
+ for(const b of list.slice(0,limit)){
+   let c=card(b);if(!c)continue;
+   {let p=headings[b.id];if(p)html+='<h2>'+esc(p.title)+'</h2><p>'+esc(p.intro)+'</p>';html+=c}
+ }
+ $('#cards').innerHTML=html||'<article>当前没有相符的已整理内容。</article>';
+ $('#count').textContent=n+' 个片段'+(mode===4?'　·　引自课堂转写，重要结论请回听核对':mode===6?'　·　关键词命中不能直接视为考试范围':'');
+ $('#more').hidden=n<=limit;
+}
+let request=0,blobURL=null;
+async function listen(lesson,t){
+ const a=$('audio'),n=++request;
+ $('#now').textContent=label(lesson)+'　·　'+fmt(t);
+ try{
+  if(a.dataset.lesson!==lesson){
+   a.pause();if(blobURL)URL.revokeObjectURL(blobURL);blobURL=null;
+   const url=asset('lessons/'+encodeURIComponent(lesson)+'/audio.m4a');
+   if(!url.startsWith('blob:')&&location.protocol.startsWith('http')){
+     const res=await fetch(url);
+     if(!res.ok)throw Error();
+     const data=await res.blob();if(n!==request)return;
+     blobURL=URL.createObjectURL(data);
+   }
+   a.src=blobURL||url;
+   a.dataset.lesson=lesson;
+  }
+  if(a.readyState===0){
+    await new Promise((ok,fail)=>{a.onloadedmetadata=ok;a.onerror=fail;a.load()});
+  }
+  if(n!==request)return;
+  a.currentTime=t;await a.play();
+ }catch(e){if(n===request)$('#now').textContent='请检查音频文件或点击播放器开始播放'}
+}
+function chooseFigure(g,i){
+ const pages=g.querySelectorAll('[data-fig]');
+ i=(i+pages.length)%pages.length;
+ pages.forEach((p,k)=>p.hidden=i!==k);
+ g.querySelector('.page-picker').selectedIndex=i;
+}
+document.addEventListener('change',e=>{
+ if(e.target.matches('.page-picker'))chooseFigure(e.target.closest('.gallery'),e.target.selectedIndex);
+});
+document.addEventListener('click',e=>{
+ const d=e.target.dataset;
+ const ref=e.target.closest('#qa a');
+ if(ref&&ref.hash===location.hash){e.preventDefault();jump()}
+ const open=e.target.closest('[data-open]');
+ if(open){
+   $('#lesson').value=lessons[Number(open.dataset.open)];$('#q').value='';
+   $('#toc').open=false;limit=12;mode=0;show();$('#lesson').scrollIntoView({block:'center'});
+ }
+ if(d.step){
+   const g=e.target.closest('.gallery');
+   chooseFigure(g,g.querySelector('.page-picker').selectedIndex+Number(d.step));
+ }
+ if(d.mode!==undefined){mode=+d.mode;limit=12;show()}
+ if(d.time!==undefined)listen(d.lesson,Number(d.time));
+
+});
+$('#q').oninput=$('#lesson').onchange=()=>{limit=12;show()};
+$('#more').onclick=()=>{limit+=12;show()};
+function jump(){
+ const b=all.find(x=>'#'+encodeURIComponent(x.id)===location.hash);
+ mode=0;limit=b?all.filter(x=>x.lesson===b.lesson).length:12;
+ $('#q').value='';$('#lesson').value=b?.lesson||'';show();
+ if(b){
+   const target=document.getElementById(b.id);
+   target.setAttribute('aria-current','location');
+   target.scrollIntoView();
+ }
+}
+window.onhashchange=jump;jump();
+</script></html>

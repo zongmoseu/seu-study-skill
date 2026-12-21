@@ -1,0 +1,7 @@
+-r requirements-local.txt
+seudaily-core @ git+https://github.com/miunerofrade/SEUdaily.git@1e9d1e7dbee14ec8282448c49cb63ba1dd815e71
+httpx>=0.28,<1
+playwright>=1.50,<2
+faster-whisper>=1.1,<2
+numpy>=1.26
+opencv-python-headless>=4.9

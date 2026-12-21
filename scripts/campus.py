@@ -1,0 +1,222 @@
+"""Use the version-pinned SEUdaily course client with the user's authenticated session."""
+
+import os
+import re
+import subprocess
+import tempfile
+from pathlib import Path
+from urllib.parse import urlsplit
+
+import httpx
+from media import audio, checked_rows, course_path, official, prepare, read, write
+
+
+def service(login):
+    from seudaily.service import CourseService
+
+    cookie = Path.home() / ".seu-study" / "cookies.json"
+    cookie.parent.mkdir(mode=0o700, exist_ok=True)
+    os.environ.setdefault("SEUDAILY_BROWSER", "chromium")
+    # Both CourseService and CampusSession read these on construction.
+    # Empty canonical values also disable the client's legacy env fallback.
+    os.environ["SEUDAILY_USERNAME"] = os.environ["SEUDAILY_PASSWORD"] = ""
+    srv = CourseService(cookie_file=cookie)
+    if login:
+        print("如需登录，请在弹出的学校认证页面亲自完成。", flush=True)
+        if srv.authorize().get("status") != "authorized":
+            raise ValueError("学校登录未完成，请确认校园网络和认证状态。")
+    return srv
+
+
+def lesson_key(item):
+    key = re.sub(
+        "[^a-zA-Z0-9_-]", "", item["date"] + "-" + item["time"] + "-" + str(item["courseId"])
+    )
+    if not key.strip("-"):
+        raise ValueError("课次编号无效")
+    return key
+
+
+def slide_markers(docs):
+    """Keep only seek times and visible list positions, never image URLs or OCR."""
+    marks = []
+    for doc in docs:
+        if doc.get("showFlag") is not True:
+            continue
+        t = doc.get("imageSeekTime")
+        if isinstance(t, bool) or not isinstance(t, (int, float)) or not 0 <= t < float("inf"):
+            return []
+        if marks and t <= marks[-1][0]:
+            return []
+        marks.append([t, len(marks) + 1])
+    return marks
+
+
+def download(url, path):
+    u = urlsplit(url)
+    if (
+        u.scheme != "https"
+        or u.username is not None
+        or not (u.hostname or "").endswith(".seu.edu.cn")
+    ):
+        raise ValueError("媒体地址不在已支持的校园 HTTPS 域内")
+    with httpx.stream("GET", url, timeout=90, follow_redirects=False) as response:
+        if response.status_code != 200:
+            raise ValueError(f"媒体响应 {response.status_code}")
+        with path.open("wb") as file:
+            for chunk in response.iter_bytes(512 * 1024):
+                file.write(chunk)
+
+
+def capture(client, item, d, model):
+    from seudaily.campus_auth import CampusAuthError
+    from seudaily.campus_endpoints import COURSE_ENDPOINTS
+    from seudaily.course_http import CourseAPIError
+
+    cid = item["courseId"]
+    d.mkdir(exist_ok=True, parents=True)
+    streams = [s for s in client.play(cid).get("courseVodViewList", []) if s.get("url")]
+
+    def by_num(i):
+        return next((s for s in streams if str(s.get("viewNum")) == str(i)), None)
+
+    warning = []
+    if not (d / "segments.json").exists():
+        try:
+            payload = client.subtitle(cid).get("data") or {}
+            rows = payload.get("afterAssemblyList") or payload.get("beforeAssemblyList") or []
+            if rows:
+                clean = [
+                    {
+                        k: r[k]
+                        for k in ("res", "zh", "timeRanges", "time", "bg", "ed", "start", "end")
+                        if k in r
+                    }
+                    for r in rows
+                ]
+                write(d / "official.json", clean)
+        except CampusAuthError:
+            raise
+        except (CourseAPIError, httpx.HTTPError, TypeError, KeyError, ValueError):
+            warning.append("平台字幕不可用")
+    pdf = course_path(d, "slides.pdf")
+    if not pdf.exists() and not (d / "restricted").exists():
+        docs = []
+        try:
+            docs = (
+                client.get(COURSE_ENDPOINTS["slides"], {"courseId": cid}).get("data") or {}
+            ).get("docList") or []
+            if docs:
+                with tempfile.TemporaryDirectory(dir=d) as folder:
+                    candidate = Path(folder) / "slides.pdf"
+                    client.save_slides(cid, candidate)
+                    candidate.replace(pdf)
+                write(d / "ocr.json", [str(doc.get("ocrText") or "") for doc in docs])
+        except CampusAuthError:
+            raise
+        except (CourseAPIError, httpx.HTTPError, TypeError, KeyError, ValueError) as e:
+            # A rejected export is not a reason to reproduce the denied document.
+            if getattr(e, "forbidden", False):
+                (d / "restricted").touch()
+                marks = slide_markers(docs)
+                if marks:
+                    write(d / "markers.json", marks)
+                warning.append("平台未授权课件导出，不保存课件或截帧")
+            else:
+                warning.append("课件导出失败")
+    with tempfile.TemporaryDirectory(dir=d) as tmp:
+        source = Path(tmp) / "recording.mp4"
+        if not (d / "audio.m4a").exists():
+            for view in sorted(
+                streams, key=lambda x: {"5": 0, "3": 1, "1": 3}.get(str(x.get("viewNum")), 2)
+            ):
+                try:
+                    download(view["url"], source)
+                    audio(source, d)
+                    break
+                except (httpx.HTTPError, ValueError, subprocess.CalledProcessError):
+                    continue
+            else:
+                raise ValueError("没有可下载的音轨")
+        duration = audio(d / "audio.m4a", d)
+        rows = official(read(d / "official.json", []))
+        if rows and not (d / "segments.json").exists():
+            try:
+                write(d / "segments.json", checked_rows(rows, duration))
+            except ValueError:
+                warning.append("字幕时间异常，改用本地转写")
+        screen = by_num(1)
+        video = None
+        if screen and not (d / "restricted").exists():
+            try:
+                download(screen["url"], source)
+                video = source
+            except (httpx.HTTPError, ValueError):
+                warning.append("未取得屏幕流")
+        if not pdf.exists() and not video and not (d / "markers.json").exists():
+            warning.append("无课件")
+        prepare(d, video=video, model=model)
+    return warning
+
+
+def fetch(args, root):
+    srv = service(args.login)
+    with srv._http() as client:
+        found, info = srv._search(client, args.course, args.term)
+        if not info["found"]:
+            raise ValueError("学期未确定，请用 --term 指定 " + str(info["availableSemesters"]))
+        matches = srv._exact_course_matches(found, args.course, args.teacher)
+        if args.class_id:
+            matches = [x for x in matches if str(x["teclId"]) == args.class_id]
+        if len(matches) != 1:
+            for x in (matches or found)[:20]:
+                print(x["title"], x["teacher"], x["semester"], "--class-id", x["teclId"])
+            raise ValueError("没有唯一匹配的班级，请核对课程全名、老师和教学班")
+        chosen = matches[0]
+        lessons = sorted(
+            srv._lessons(client, chosen), key=lambda x: (x["date"], x["time"], x["sequence"])
+        )
+        if not lessons:
+            raise ValueError("该学期没有已发布课次")
+        meta = {
+            "course": args.course,
+            "teacher": args.teacher,
+            "term": info["selectedSemester"],
+            "classId": str(chosen["teclId"]),
+        }
+        print(meta["term"], chosen["title"], chosen["teacher"], len(lessons), "个课次")
+        if args.list:
+            for x in lessons:
+                print(x["date"], x["time"], x["title"])
+            return
+        chosen_lessons = [x for x in lessons if not args.date or x["date"] == args.date]
+        if not chosen_lessons:
+            raise ValueError("没有该日期的课")
+        saved = read(course_path(root, "course.json"), meta)
+        if any(saved.get(k) != v for k, v in meta.items()):
+            raise ValueError("目录已属于其他班级或学期，请改用新目录")
+        write(root / "course.json", saved)
+        log = course_path(root, "failures.json")
+        failed = dict(read(log, []))
+        for item in chosen_lessons:
+            key = lesson_key(item)
+            d = course_path(root, "lessons", key)
+            if course_path(d, "blocks.json").exists():
+                failed.pop(key, None)
+                continue
+            if args.retry and key not in failed:
+                continue
+            print(item["date"], item["time"], flush=True)
+            try:
+                print(" ".join(capture(client, item, d, args.model)) or "已处理", flush=True)
+                failed.pop(key, None)
+            except Exception as e:  # noqa: BLE001 - isolate failures and record only their type
+                failed[key] = type(e).__name__
+                print("本节未完成", type(e).__name__, flush=True)
+                if type(e).__name__ == "CampusAuthError":
+                    break
+            finally:
+                write(log, sorted(failed.items()))
+        write(log, sorted(failed.items()))
+        if failed:
+            print("有课次失败，见 failures.json，重新运行可续传")

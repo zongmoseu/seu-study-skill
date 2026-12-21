@@ -1,0 +1,12 @@
+[
+  {
+    "page": 1,
+    "image": "p001.jpg",
+    "slide": "SIGNALS   /   02                                   COURSE NOTES     +     01\n两项卷积怎么算\nx = [2, 4],   h = [1/2, 1/2]\n序列从下标零开始，区间以外补零。求完整卷积。\nSEU STUDY    /    DEMO"
+  },
+  {
+    "page": 2,
+    "image": "p002.jpg",
+    "slide": "SIGNALS   /   02                                   COURSE NOTES     +     02\n什么时候停止计算\nL = N + M - 1\n这是完整线性卷积的输出长度。\nSEU STUDY    /    DEMO"
+  }
+]

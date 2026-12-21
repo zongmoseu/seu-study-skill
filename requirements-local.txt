@@ -1,0 +1,5 @@
+# Local audio + time-coded subtitles + optional PDF
+av>=12
+imageio-ffmpeg>=0.5
+pypdfium2>=4.30,<6
+Pillow>=10

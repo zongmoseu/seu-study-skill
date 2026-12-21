@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>信号与系统 · 模拟课堂 · 合成语音 · 功能演示，非真实课程 ｜ 学期总览</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.7 system-ui,"Microsoft YaHei",sans-serif;color:#173939;background:#f6f6f1;overflow-wrap:anywhere}
+main,header>div{max-width:1050px;margin:auto;padding:28px 5%}
+header{background:#103a3b;color:white}header small{color:#9ed8c2;letter-spacing:3px}
+h1{font-size:clamp(23px,4vw,34px);line-height:1.4;margin:.5em 0 .9em}
+h2{font-size:20px;margin:0 0 .6em}
+a{color:#106858;text-underline-offset:4px}a:hover,summary:hover{color:#974118}
+header a{background:#b6f1cf;border-radius:7px;display:inline-block;padding:8px 18px;text-decoration:none;color:#143e37;font-weight:600}
+.stats,.grid{display:grid;gap:18px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.stats{grid-template-columns:repeat(4,1fr);gap:8px}
+.stats div,section{background:#fff;border:1px solid #dce4df;border-radius:12px;padding:18px}
+.stats span,small,p{color:#536967}.stats strong{display:block;font-size:clamp(21px,3vw,28px)}
+.stats span,aside,footer{font-size:14px}aside{margin:14px 0 20px}
+details,li{padding:8px 0}details+details{border-top:1px solid #dce4df}
+summary{cursor:pointer;font-weight:600}summary small{float:right;font-weight:400}
+ol{padding-left:1.6em;margin:0}p{margin:4px 0}.qa{margin:18px 0}
+blockquote{margin:14px 0 0;padding-left:14px;border-left:3px solid #9ed8c2;font-size:14px}
+footer{color:#536967;padding-bottom:15px}
+@media(max-width:650px){.stats{grid-template-columns:repeat(2,1fr)}.grid{grid-template-columns:1fr}}
+</style>
+<header><div><small>课堂手记　 /　 学期总览</small><h1>信号与系统 · 模拟课堂 · 合成语音 · 功能演示，非真实课程</h1>
+<a href="index.html">进入阅读器 · 检索和回听 →</a></div></header>
+<main>
+<div class="stats"><div><strong>2</strong><span>课次</span></div><div><strong>4 / 4</strong><span>已整理</span></div><div><strong>2</strong><span>例题</span></div><div><strong>7</strong><span>转写引文</span></div></div>
+<aside>所有片段均已整理并编入大纲　<a href="待核对.md">待核对清单</a></aside>
+<div class="grid">
+<section><h2>按知识点复习</h2><ol><li><a href="index.html#%E7%AC%AC01%E8%AE%B2-001">第一章　从读数到权重</a><p>先从一个温度计的例子理解平滑，再把它写成数学规则。</p></li><li><a href="index.html#%E7%AC%AC02%E8%AE%B2-001">第二章　从权重到完整卷积</a><p>同一个规则怎样产生比输入更长的输出？</p></li></ol></section>
+<section><h2>按课次回顾</h2><details><summary>第01讲 <small>2 / 2</small></summary><ol><li><a href="index.html#%E7%AC%AC01%E8%AE%B2-001">平均的作用</a> <small>00:00</small></li><li><a href="index.html#%E7%AC%AC01%E8%AE%B2-002">卷积核</a> <small>00:15</small></li></ol></details><details><summary>第02讲 <small>2 / 2</small></summary><ol><li><a href="index.html#%E7%AC%AC02%E8%AE%B2-001">卷积计算</a> <small>00:00</small></li><li><a href="index.html#%E7%AC%AC02%E8%AE%B2-002">输出长度</a> <small>00:15</small></li></ol></details></section>
+</div>
+<section class="qa"><h2>复习问答</h2><details><summary>两个权重为什么都取一半？</summary><p>两个读数等权，所以两个系数相等。为了让常数输入在两个采样都有效时保持不变，系数之和还要等于 1，因此各取 1/2。起点要另行约定边界条件。</p><blockquote>“我们把当前值跟上一次的值加起来，再除以二。”<br><a href="index.html#%E7%AC%AC01%E8%AE%B2-001">第01讲 · 片段 001 · 第1页 · 00:00–00:15 · 屏幕匹配 · 约 2 秒采样</a> <a href="lessons/%E7%AC%AC01%E8%AE%B2/audio.m4a#t=0.0">回听 00:00</a></blockquote><blockquote>“为什么权重之和等于一呢？因为我们希望恒定的信号经过系统以后大小不变。”<br><a href="index.html#%E7%AC%AC01%E8%AE%B2-002">第01讲 · 片段 002 · 第2页 · 00:15–00:31 · 屏幕匹配 · 约 2 秒采样</a> <a href="lessons/%E7%AC%AC01%E8%AE%B2/audio.m4a#t=20.34">回听 00:20</a></blockquote></details><details><summary>输入只有两项，为什么卷积输出还有第三项？</summary><p>完整线性卷积包含两端仅重叠一个样本的情况。[2, 4] 与 [1/2, 1/2] 卷积得到 [1, 3, 2]。最后一项由 4 × 1/2 得到。</p><blockquote>“第一个输出是一，第二个是三，最后还有一个二。”<br><a href="index.html#%E7%AC%AC02%E8%AE%B2-001">第02讲 · 片段 001 · 第1页 · 00:00–00:15 · 屏幕匹配 · 约 2 秒采样</a> <a href="lessons/%E7%AC%AC02%E8%AE%B2/audio.m4a#t=6.21">回听 00:06</a></blockquote><blockquote>“回到刚才的例题，两项跟两项做完整卷积，结果是三项。”<br><a href="index.html#%E7%AC%AC02%E8%AE%B2-002">第02讲 · 片段 002 · 第2页 · 00:15–00:31 · 屏幕匹配 · 约 2 秒采样</a> <a href="lessons/%E7%AC%AC02%E8%AE%B2/audio.m4a#t=15.46">回听 00:15</a></blockquote></details></section>
+<footer>问答是学习整理。引文核验只检查原文是否出现在字幕里，考试范围、公式和否定词请回听确认。</footer>
+</main>
+</html>

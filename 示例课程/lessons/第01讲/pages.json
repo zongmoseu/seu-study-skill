@@ -1,0 +1,12 @@
+[
+  {
+    "page": 1,
+    "image": "p001.jpg",
+    "slide": "SIGNALS   /   01                                   COURSE NOTES     +     01\n双点移动平均\ny[n] = (x[n] + x[n-1]) / 2\n取当前和上一个采样值，各占一半。\nSEU STUDY    /    DEMO"
+  },
+  {
+    "page": 2,
+    "image": "p002.jpg",
+    "slide": "SIGNALS   /   01                                   COURSE NOTES     +     02\n从平均到卷积\nh[0] = 1/2,   h[1] = 1/2\n每个系数，表示一个延迟分量的权重。\nSEU STUDY    /    DEMO"
+  }
+]

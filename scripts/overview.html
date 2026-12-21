@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>{title} ｜ 学期总览</title>
+<style>
+*{{box-sizing:border-box}}
+body{{margin:0;font:16px/1.7 system-ui,"Microsoft YaHei",sans-serif;color:#173939;background:#f6f6f1;overflow-wrap:anywhere}}
+main,header>div{{max-width:1050px;margin:auto;padding:28px 5%}}
+header{{background:#103a3b;color:white}}header small{{color:#9ed8c2;letter-spacing:3px}}
+h1{{font-size:clamp(23px,4vw,34px);line-height:1.4;margin:.5em 0 .9em}}
+h2{{font-size:20px;margin:0 0 .6em}}
+a{{color:#106858;text-underline-offset:4px}}a:hover,summary:hover{{color:#974118}}
+header a{{background:#b6f1cf;border-radius:7px;display:inline-block;padding:8px 18px;text-decoration:none;color:#143e37;font-weight:600}}
+.stats,.grid{{display:grid;gap:18px;grid-template-columns:repeat(2,minmax(0,1fr))}}
+.stats{{grid-template-columns:repeat(4,1fr);gap:8px}}
+.stats div,section{{background:#fff;border:1px solid #dce4df;border-radius:12px;padding:18px}}
+.stats span,small,p{{color:#536967}}.stats strong{{display:block;font-size:clamp(21px,3vw,28px)}}
+.stats span,aside,footer{{font-size:14px}}aside{{margin:14px 0 20px}}
+details,li{{padding:8px 0}}details+details{{border-top:1px solid #dce4df}}
+summary{{cursor:pointer;font-weight:600}}summary small{{float:right;font-weight:400}}
+ol{{padding-left:1.6em;margin:0}}p{{margin:4px 0}}.qa{{margin:18px 0}}
+blockquote{{margin:14px 0 0;padding-left:14px;border-left:3px solid #9ed8c2;font-size:14px}}
+footer{{color:#536967;padding-bottom:15px}}
+@media(max-width:650px){{.stats{{grid-template-columns:repeat(2,1fr)}}.grid{{grid-template-columns:1fr}}}}
+</style>
+<header><div><small>课堂手记　 /　 学期总览</small><h1>{title}</h1>
+<a href="index.html">进入阅读器 · 检索和回听 →</a></div></header>
+<main>
+<div class="stats">{stats}</div>
+<aside>{status}　<a href="待核对.md">待核对清单</a></aside>
+<div class="grid">
+<section><h2>按知识点复习</h2><ol>{outline}</ol></section>
+<section><h2>按课次回顾</h2>{lessons}</section>
+</div>
+<section class="qa"><h2>复习问答</h2>{qa}</section>
+<footer>问答是学习整理。引文核验只检查原文是否出现在字幕里，考试范围、公式和否定词请回听确认。</footer>
+</main>
+</html>

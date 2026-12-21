@@ -1,0 +1,9 @@
+line-length = 100
+target-version = "py311"
+
+[lint]
+select = ["E4", "E7", "E9", "F", "I", "B", "BLE", "PERF"]
+
+[lint.per-file-ignores]
+# The tests add the repository's scripts directory to sys.path before importing.
+"tests/test_*.py" = ["E402"]

@@ -1,0 +1,167 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>课堂手记</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#173939;background:#f6f6f1;font:16px/1.8 system-ui,"Microsoft YaHei",sans-serif}header{background:#103a3b;color:white;padding:30px max(5%,(100% - 1120px)/2)}header small{color:#9ed8c2;letter-spacing:3px}h1,h2,h3,p{margin:0 0 .55em}h1{font-size:32px;line-height:1.35;margin:8px 0}h2{font-size:23px;line-height:1.5}h3{font-size:16px;margin:16px 0 4px;color:#137466}header div{opacity:.8}main{width:min(1120px,90%);margin:22px auto 140px}nav,.row,footer,.bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}button,input,select{font:inherit;color:inherit;padding:7px 14px;border-radius:8px;border:1px solid #d5dfda;background:white;cursor:pointer}input{flex:1;min-width:160px;cursor:text}button:hover,.active{background:#0e615b;color:white}nav{margin:16px 0}nav button{font-size:15px}article{background:white;border:1px solid #e1e6df;border-radius:15px;padding:24px;margin:15px 0;scroll-margin-top:15px}article:target{outline:2px solid #238475}.grid{display:grid;grid-template-columns:1fr 1fr;gap:24px}img{display:block;width:100%;border-radius:8px;border:1px solid #e1e6df}small,.muted,summary{color:#607672;font-size:14px}summary{cursor:pointer}blockquote{border-left:3px solid #d6a451;margin:10px 0 16px;padding:10px 18px;background:#fdf7e8;white-space:pre-wrap}p{white-space:pre-wrap;overflow-wrap:anywhere}a{color:#116e63}.play{border:0;background:#e2f3ed;color:#095e51;font-size:14px;padding:5px 10px;margin-right:8px}footer{position:fixed;bottom:0;background:#fff;width:100%;box-shadow:0 -3px 25px #17393912;justify-content:center;padding:12px;z-index:2}audio{width:min(95%,560px)}.bar{justify-content:space-between;margin-bottom:15px}section{min-width:0}details{margin-top:15px}.tag{color:#895319;font-size:14px}.count{margin-bottom:12px;color:#596e69}#more{display:block;margin:10px auto}#more[hidden]{display:none}@media(max-width:760px){.grid{grid-template-columns:1fr}article{padding:16px}h1{font-size:26px}button,select{font-size:14px;padding:6px 10px}nav{gap:5px}footer{gap:0}main{width:94%}}
+figure{margin:0 0 1rem}figure img{max-height:430px;object-fit:contain}figcaption{font-size:14px;color:#4e6968;line-height:1.6;margin-top:8px}
+#toc summary{color:#116e63;font-weight:600}#toc div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:6px;margin:12px 0}#toc button{text-align:left;font-size:14px}#toc button span{display:block;opacity:.8;font-size:12px}
+.gallery{position:sticky;top:10px}.gallery figure{margin:0}.gallery .row{justify-content:space-between;margin:8px 0}.gallery button{font-size:14px;padding:4px 10px}.gallery select{min-width:0;max-width:100%;font-size:14px;flex:1;padding:6px}#toc button{align-self:stretch;line-height:1.55}#toc div{max-height:55vh;overflow:auto}.number{font-variant-numeric:tabular-nums}
+@media(max-width:760px){.gallery{position:static}select{max-width:100%}}
+header a{color:#b6f1cf;font-size:14px}#qa>summary{color:#116e63;font-weight:600}
+select{max-width:100%}body{overflow-wrap:anywhere}article[aria-current]{outline:2px solid #238475}
+</style>
+<header><small>课堂手记　 /　 STUDY NOTES</small><h1></h1><div id="info"></div><a id="home" href="overview.html" hidden>学期总览</a></header>
+<main><div class="row"><input id="q" type="search" placeholder="搜索整学期的知识点、例题或老师原话" aria-label="搜索"><select aria-label="课次" id="lesson"><option value="">全部课次</option></select></div>
+<details id="toc" hidden><summary>按课次浏览</summary><div></div></details>
+<details id="qa" hidden><summary>复习问答 · 展开查看转写依据</summary><div></div></details>
+<nav></nav><div id="count" class="count" aria-live="polite"></div><div id="cards"></div><button id="more">继续阅读</button></main>
+<footer><span id="now" class="muted">选择时间即可回听</span><audio controls preload="none"></audio></footer>
+<script>
+const bundled={}; // embedded media
+const [meta,all,outline,questions]=[{"course": "信号与系统", "teacher": "模拟课堂 · 合成语音", "term": "功能演示，非真实课程"}, [{"page": 1, "image": "p001.jpg", "slide": "SIGNALS   /   01                                   COURSE NOTES     +     01\n双点移动平均\ny[n] = (x[n] + x[n-1]) / 2\n取当前和上一个采样值，各占一半。\nSEU STUDY    /    DEMO", "id": "第01讲-001", "lesson": "第01讲", "start": 0.0, "end": 15.02, "method": "屏幕匹配 · 约 2 秒采样", "rows": [{"start": 0.0, "end": 4.24, "text": "我们把当前值跟上一次的值加起来，再除以二。"}, {"start": 4.24, "end": 9.52, "text": "比如温度计的读数从二十跳到二十四，平滑后是二十二。"}, {"start": 9.52, "end": 15.02, "text": "大家注意，刚开始还没有上一个数，需要先约定边界条件。"}], "imageHash": "57f61fb75b013db1", "where": "第01讲 · 片段 001 · 第1页 · 00:00–00:15 · 屏幕匹配 · 约 2 秒采样", "source": "e8aa078395f84572", "analysis": {"title": "平均的作用", "note": "先相加再除以二，起点需要额外约定。", "plain": "给上一次读数也留半票，让单次波动的影响变小。", "extra": [{"quote": "比如温度计的读数从二十跳到二十四，平滑后是二十二。", "detail": "老师用温度计说明平滑的含义。"}], "chapter": {"要解决的问题": "如何减少相邻读数的突变？", "先修知识": "序列、下标和算术平均。", "直观解释": "给上一次读数也留半票，让单次波动的影响变小。", "正式定义": "双点移动平均把当前样本和前一样本以相同权重合并。", "推导过程": "两个样本等权，权重之和为 1，因此各取 1/2。", "老师的解释": "先相加再除以二，起点需要额外约定。", "简单例子": "温度从 20 变为 24，平滑值是 22。", "如何应用": "平滑传感器读数。", "易错点": "未说明边界时，不要默认首项有前值。"}, "exam": [], "predictions": [], "examples": [{"原题": "温度由 20 跳到 24，双点平滑后是多少？（依口述整理）", "知识点": "双点移动平均", "老师的思路": "取相邻两次读数的平均。", "完整步骤": "(20+24)/2=22。", "为什么这样做": "两次读数权重相等。", "通用方法": "按权重相乘后相加。", "AI 变式": "温度从 18 到 24 时呢？", "变式答案": "21。"}]}, "candidates": []}, {"page": 2, "image": "p002.jpg", "slide": "SIGNALS   /   01                                   COURSE NOTES     +     02\n从平均到卷积\nh[0] = 1/2,   h[1] = 1/2\n每个系数，表示一个延迟分量的权重。\nSEU STUDY    /    DEMO", "id": "第01讲-002", "lesson": "第01讲", "start": 15.02, "end": 31.4, "method": "屏幕匹配 · 约 2 秒采样", "rows": [{"start": 15.02, "end": 20.34, "text": "我们把刚才的两个权重写成一个卷积核，都是二分之一。"}, {"start": 20.34, "end": 27.6, "text": "为什么权重之和等于一呢？因为我们希望恒定的信号经过系统以后大小不变。"}, {"start": 27.6, "end": 31.4, "text": "这个结论是重点，证明只要了解即可。"}], "imageHash": "f5edb9be14a5b61d", "where": "第01讲 · 片段 002 · 第2页 · 00:15–00:31 · 屏幕匹配 · 约 2 秒采样", "source": "8c4fbb5d321474d4", "analysis": {"title": "卷积核", "note": "权重和为 1 保持恒定信号的大小。", "plain": "卷积核是一张权重表，说明不同时间的输入各贡献多少。", "extra": [{"quote": "为什么权重之和等于一呢？因为我们希望恒定的信号经过系统以后大小不变。", "detail": "老师解释权重和为一的原因。"}], "chapter": {"要解决的问题": "怎样把平均写成一个可重复应用的规则？", "先修知识": "延迟、双点移动平均。", "直观解释": "卷积核是一张权重表，说明不同时间的输入各贡献多少。", "正式定义": "有限卷积核 h 给出系统对各延迟输入的系数。", "推导过程": "若 x[n] 恒为 C，则输出为 C 乘权重之和。要求任意常数都不变，系数之和必须等于 1。", "老师的解释": "权重和为 1 保持恒定信号的大小。", "简单例子": "输入恒为 6 时，输出为 3+3=6。", "如何应用": "检查平滑滤波器的直流增益。", "易错点": "只在完整覆盖常量输入时成立，补零边界要另算。"}, "exam": [{"quote": "这个结论是重点，证明只要了解即可。", "kind": "重点与证明范围"}], "predictions": ["可能要求判断一组权重能否保持常量输入，依据是课堂对权重和的解释。"], "examples": []}, "candidates": []}, {"page": 1, "image": "p001.jpg", "slide": "SIGNALS   /   02                                   COURSE NOTES     +     01\n两项卷积怎么算\nx = [2, 4],   h = [1/2, 1/2]\n序列从下标零开始，区间以外补零。求完整卷积。\nSEU STUDY    /    DEMO", "id": "第02讲-001", "lesson": "第02讲", "start": 0.0, "end": 15.46, "method": "屏幕匹配 · 约 2 秒采样", "rows": [{"start": 0.0, "end": 6.21, "text": "上一讲的移动平均，就是一个卷积例子。现在输入是二和四。"}, {"start": 6.21, "end": 11.06, "text": "第一个输出是一，第二个是三，最后还有一个二。"}, {"start": 11.06, "end": 15.46, "text": "考试里这类计算题要会做，别漏掉最后一项。"}], "imageHash": "c8325ef5232e3b16", "where": "第02讲 · 片段 001 · 第1页 · 00:00–00:15 · 屏幕匹配 · 约 2 秒采样", "source": "54597ae924259d77", "analysis": {"title": "卷积计算", "note": "老师按先后顺序给出 1、3、2 三个值。", "plain": "让每个输入同时影响当前位置和下一个位置。", "extra": [{"quote": "第一个输出是一，第二个是三，最后还有一个二。", "detail": "课件只列题目，老师补充了三个输出值。"}], "chapter": {"要解决的问题": "怎样从两列数字算出完整输出？", "先修知识": "下标、零延拓、卷积核。", "直观解释": "让每个输入同时影响当前位置和下一个位置。", "正式定义": "线性卷积 y[n] = Σ x[k] h[n−k]。", "推导过程": "代入两个非零权重，得到 y[n] = 0.5x[n] + 0.5x[n−1]。", "老师的解释": "老师按先后顺序给出 1、3、2 三个值。", "简单例子": "[2,4] 与 [0.5,0.5] 卷积得到 [1,3,2]。", "如何应用": "按下标列出每项再求和。", "易错点": "末项的延迟输入仍有贡献。"}, "exam": [{"quote": "考试里这类计算题要会做，别漏掉最后一项。", "kind": "明确要求"}], "predictions": [], "examples": [{"原题": "第 1 页给出 x = [2, 4]，h = [1/2, 1/2]。序列从下标零开始，区间以外补零。求完整卷积。", "知识点": "完整线性卷积、两点移动平均、边界补零。图中每格列出一对输入与权重的乘积，同色格属于同一输出下标。", "老师的思路": "把题目与移动平均联系起来，报出 1、3、2，强调最后一个 2。第 2 页 15.46 秒起又用两项与两项的长度核对结果。", "完整步骤": "AI 补全。① 按第 2 页公式，L = 2+2−1 = 3，先写下 n = 0、1、2。② n = 0 只有 (0,0)，y[0] = 2×1/2 = 1。③ n = 1 有 (0,1) 和 (1,0)，y[1] = 2×1/2 + 4×1/2 = 3。④ n = 2 只有 (1,1)，y[2] = 4×1/2 = 2。故 y = [1, 3, 2]。", "为什么这样做": "AI 补全。每对下标 i、j 把乘积送到第 i+j 号输出。4 的两半分别出现在 y[1] 和 y[2]。算完 3 就停会丢掉它的后一半。到 n = 3 时已经找不到两个有效下标相加等于 3。", "通用方法": "AI 补全。按 N+M−1 预留输出格，列出所有 x[i]h[j]，把乘积填到编号 i+j 的格子并相加。可用输出总和等于两输入总和之积复核。", "AI 变式": "仍从下标 0 开始，区间外补零。取 x = [2, 4]，把 h 改为 [1/4, 3/4]，求完整卷积。最后一个 4 的哪一部分留到了末项？", "变式答案": "长度仍为 3。y[0] = 2×1/4 = 1/2，y[1] = 2×3/4 + 4×1/4 = 5/2，y[2] = 4×3/4 = 3。输出为 [1/2, 5/2, 3]，末项保留了 4 的四分之三。", "figureFiles": ["conv-grid.png"]}], "figures": [{"file": "conv-grid.png", "caption": "AI 自绘。行取 x[i]，列取 h[j]。把下标和 n 相同的格子相加，右下角的 4×1/2 单独给出 y[2]。", "time": 6.21}]}, "candidates": []}, {"page": 2, "image": "p002.jpg", "slide": "SIGNALS   /   02                                   COURSE NOTES     +     02\n什么时候停止计算\nL = N + M - 1\n这是完整线性卷积的输出长度。\nSEU STUDY    /    DEMO", "id": "第02讲-002", "lesson": "第02讲", "start": 15.46, "end": 31.12, "method": "屏幕匹配 · 约 2 秒采样", "rows": [{"start": 15.46, "end": 20.82, "text": "回到刚才的例题，两项跟两项做完整卷积，结果是三项。"}, {"start": 20.82, "end": 26.86, "text": "想象两排格子擦肩而过，从碰上第一格一直数到最后一格。"}, {"start": 26.86, "end": 31.12, "text": "这里的长度公式不考证明，大家要会用。"}], "imageHash": "f7b3c7ae47ddfcd5", "where": "第02讲 · 片段 002 · 第2页 · 00:15–00:31 · 屏幕匹配 · 约 2 秒采样", "source": "3f43a4783d6f6185", "analysis": {"title": "输出长度", "note": "想象两排格子相互滑过。", "plain": "从刚好碰到到刚好分开，逐个数有重叠的位置。", "extra": [{"quote": "想象两排格子擦肩而过，从碰上第一格一直数到最后一格。", "detail": "用两排格子滑动说明卷积长度。"}], "chapter": {"要解决的问题": "什么时候可以停止列式？", "先修知识": "有限长序列的下标范围。", "直观解释": "从刚好碰到到刚好分开，逐个数有重叠的位置。", "正式定义": "两段长度 N、M 的序列做完整线性卷积，输出数组长度为 N+M−1。", "推导过程": "末项下标是 (N−1)+(M−1)，加上第 0 项，共 N+M−1 项。", "老师的解释": "想象两排格子相互滑过。", "简单例子": "N=M=2，输出长度为 3。", "如何应用": "先标出输出长度，再逐项计算。", "易错点": "不要混淆数组长度与非零项数。"}, "exam": [{"quote": "这里的长度公式不考证明，大家要会用。", "kind": "不考证明，要求会用"}], "predictions": [], "examples": []}, "candidates": []}], [{"title": "第一章　从读数到权重", "intro": "先从一个温度计的例子理解平滑，再把它写成数学规则。", "ids": ["第01讲-001", "第01讲-002"]}, {"title": "第二章　从权重到完整卷积", "intro": "同一个规则怎样产生比输入更长的输出？", "ids": ["第02讲-001", "第02讲-002"]}], [["两个权重为什么都取一半？", "两个读数等权，所以两个系数相等。为了让常数输入在两个采样都有效时保持不变，系数之和还要等于 1，因此各取 1/2。起点要另行约定边界条件。", [["第01讲-001", 0.0, "我们把当前值跟上一次的值加起来，再除以二。"], ["第01讲-002", 20.34, "为什么权重之和等于一呢？因为我们希望恒定的信号经过系统以后大小不变。"]]], ["输入只有两项，为什么卷积输出还有第三项？", "完整线性卷积包含两端仅重叠一个样本的情况。[2, 4] 与 [1/2, 1/2] 卷积得到 [1, 3, 2]。最后一项由 4 × 1/2 得到。", [["第02讲-001", 6.21, "第一个输出是一，第二个是三，最后还有一个二。"], ["第02讲-002", 15.46, "回到刚才的例题，两项跟两项做完整卷积，结果是三项。"]]]]];
+const asset=p=>{
+ let src=bundled[p];if(!src)return p;
+ if(!src.startsWith('data:'))return src;
+ const [prefix,encoded]=src.split(',');
+ const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));
+ return bundled[p]=URL.createObjectURL(new Blob([bytes],{type:prefix.split(';')[0].slice(5)}));
+};
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
+const lessons=[...new Set(all.map(x=>x.lesson))], tabs=['逐页讲义','口头补充','自学教材','例题册','考试原话','AI 考点预测','待核对'];
+$('h1').textContent=meta.course;document.title=meta.course+' ｜ 课堂手记';
+$('#info').textContent=[meta.teacher,meta.term,lessons.length+' 个课次',all.filter(x=>x.analysis).length+' / '+all.length+' 段已整理'].join('　·　');
+const label=l=>l.replace(/^(\d{4}-\d{2}-\d{2})-(\d{2})(\d{2})-\d+$/,'$1 $2:$3');
+for(const l of lessons)$('#lesson').add(new Option(label(l),l));
+if(lessons.length>1){
+ $('#toc').hidden=false;
+ $('#toc div').innerHTML=lessons.map((l,i)=>{
+  const first=all.find(b=>b.lesson===l);
+  return '<button data-open="'+i+'"><span>'+(i+1)+'　'+esc(label(l))+'</span>'+esc(meta.lessonTitles?.[l]||first.analysis?.title||'课堂片段')+'</button>'
+ }).join('');
+}
+const fmt=t=>String(Math.floor(t/60)).padStart(2,'0')+':'+String(Math.floor(t%60)).padStart(2,'0');
+if(!Object.keys(bundled).length)$('#home').hidden=false;
+else $('#home').remove();
+if(questions.length){
+ $('#qa').hidden=false;
+ const byId=new Map(all.map(b=>[b.id,b]));
+ $('#qa div').innerHTML=questions.map(([q,a,refs])=>'<article><h2>'+esc(q)+'</h2><p>'+esc(a)+'</p>'+
+   refs.map(([id,t,s])=>'<blockquote>'+play(byId.get(id),t)+esc(s)+'<br><a href="#'+encodeURIComponent(id)+'">'+esc(byId.get(id).where)+'</a></blockquote>').join('')+'</article>').join('');
+}
+function words(v){
+ if(typeof v==='string')return [v];
+ if(!v||typeof v!=='object')return [];
+ return Object.entries(v).flatMap(([k,x])=>k==='file'||k==='figureFiles'?[]:words(x));
+}
+const searchText=new Map(all.map(b=>[b,words([b.slide,b.rows,b.analysis]).join('\n').toLowerCase()]));
+let mode=0,limit=12;
+function visible(b){
+ const a=b.analysis;
+ return [true,a?.extra?.length,a?.chapter,a?.examples?.length,a?.exam?.length,a?.predictions?.length,!a||a.review?.length||b.candidates.length][mode];
+}
+function play(b,t){return '<button class="play" data-time="'+Number(t)+'" data-lesson="'+esc(b.lesson)+'">▶ '+fmt(t)+'</button>'}
+function fields(obj){return Object.entries(obj||{}).filter(x=>x[1]).map(([k,v])=>'<h3>'+esc(k)+'</h3><p>'+esc(v)+'</p>').join('')}
+function card(b){
+ const a=b.analysis||{}, l='lessons/'+encodeURIComponent(b.lesson)+'/', details='<details><summary>查看对应转写 · 点击时间回听</summary>'+b.rows.map(r=>'<p>'+play(b,r.start)+esc(r.text)+'</p>').join('')+'</details>';
+ const picture=(file,caption)=>'<figure><a target="_blank" href="'+asset(l+esc(file))+'"><img alt="'+esc(caption||'课堂画面')+'" loading="lazy" src="'+asset(l+esc(file))+'"></a>'+(caption?'<figcaption>'+esc(caption)+'</figcaption>':'')+'</figure>';
+ const figs=a.figures||[];
+ const diagram=(f,i)=>'<div data-fig="'+i+'"'+(i?' hidden':'')+'>'+picture(f.file,f.caption)+(f.time!=null?play(b,f.time):'')+'</div>';
+ const gallery=figs=>figs.length>1?'<div class="gallery">'+figs.map(diagram).join('')+'<div class="row"><button data-step="-1" aria-label="上一张">← 上一张</button><select aria-label="选择配图" class="page-picker">'+figs.map((f,i)=>'<option value="'+i+'">'+(i+1)+'/'+figs.length+'　'+esc(f.caption.replace(/^[^·]* · /,''))+'</option>').join('')+'</select><button data-step="1" aria-label="下一张">下一张 →</button></div></div>':figs.map(f=>diagram(f,0)).join('');
+ const diagrams=gallery(figs);
+ const img=(b.image?picture(b.image):'')+diagrams;
+ const columns=(left,right)=>left?'<div class="grid"><section>'+left+'</section><section>'+right+'</section></div>':right;
+ const quote=q=>'<blockquote>'+play(b,b.rows.find(r=>r.text.includes(q))?.start??b.start)+esc(q)+'</blockquote>';
+ const text=fields({'老师讲解整理':a.note,'AI 通俗解释':a.plain})+(a.exam||[]).map(x=>'<h3>课堂强调 · '+esc(x.kind)+'</h3>'+quote(x.quote)).join('');
+ const content=[
+ columns(img+(b.slide?'<details><summary>课件文字</summary><p>'+esc(b.slide)+'</p></details>':''),(text||'<p>尚待整理，请先查看转写。</p>')+details),
+ (a.extra||[]).map(e=>'<p>'+esc(e.detail)+'</p>'+quote(e.quote)).join(''),
+ a.chapter?columns(diagrams,fields(a.chapter)):'',
+ (a.examples||[]).map(({figureFiles,...e})=>columns(figureFiles?gallery(figs.filter(f=>figureFiles.includes(f.file))):img,fields(e))).join('<hr>'),
+ (a.exam||[]).map(e=>'<h3>'+esc(e.kind)+'</h3>'+quote(e.quote)).join(''),
+ (a.predictions||[]).map(x=>'<div class="tag">AI 推测，非教师原话</div><p>'+esc(x)+'</p>').join(''),
+ (!b.analysis?'<p>未整理</p>':'')+(a.review||[]).map(x=>'<p>'+esc(x)+'</p>').join('')+b.candidates.map(quote).join('')
+ ][mode];
+ if(!content)return '';
+ return '<article id="'+esc(b.id)+'"><div class="bar"><small>'+esc(b.where)+'</small><div>'+play(b,b.start)+' <a href="'+asset(l+'audio.m4a')+'" download="录音.m4a" >录音</a> '+(b.page&&!b.keyframe&&!b.referenceOnly&&!b.pageLabel?'<a target="_blank" href="'+asset(l+'slides.pdf')+'#page='+b.page+'">课件 PDF</a>':'')+'</div></div><h2>'+esc(a.title||'课堂片段')+'</h2>'+content+(mode?details:'')+'</article>';
+}
+function show(){
+ $('nav').innerHTML=tabs.map((x,i)=>'<button data-mode="'+i+'" class="'+(mode===i?'active':'')+'">'+x+'</button>').join('');
+ const q=$('#q').value.toLowerCase().trim(), l=$('#lesson').value;
+ let list=all.filter(b=>visible(b)&&(!l||b.lesson===l)&&(!q||searchText.get(b).includes(q)));
+ const byId=new Map(list.map(b=>[b.id,b]));let headings={};
+ if(mode===2&&outline.length){
+   let seq=[];for(const part of outline){const ids=part.ids.filter(x=>byId.has(x));headings[ids[0]]=part;seq.push(...ids)}
+   list=[...new Set(seq.concat([...byId.keys()]))].map(x=>byId.get(x));
+ }
+ const n=list.length;let html='';
+ for(const b of list.slice(0,limit)){
+   let c=card(b);if(!c)continue;
+   {let p=headings[b.id];if(p)html+='<h2>'+esc(p.title)+'</h2><p>'+esc(p.intro)+'</p>';html+=c}
+ }
+ $('#cards').innerHTML=html||'<article>当前没有相符的已整理内容。</article>';
+ $('#count').textContent=n+' 个片段'+(mode===4?'　·　引自课堂转写，重要结论请回听核对':mode===6?'　·　关键词命中不能直接视为考试范围':'');
+ $('#more').hidden=n<=limit;
+}
+let request=0,blobURL=null;
+async function listen(lesson,t){
+ const a=$('audio'),n=++request;
+ $('#now').textContent=label(lesson)+'　·　'+fmt(t);
+ try{
+  if(a.dataset.lesson!==lesson){
+   a.pause();if(blobURL)URL.revokeObjectURL(blobURL);blobURL=null;
+   const url=asset('lessons/'+encodeURIComponent(lesson)+'/audio.m4a');
+   if(!url.startsWith('blob:')&&location.protocol.startsWith('http')){
+     const res=await fetch(url);
+     if(!res.ok)throw Error();
+     const data=await res.blob();if(n!==request)return;
+     blobURL=URL.createObjectURL(data);
+   }
+   a.src=blobURL||url;
+   a.dataset.lesson=lesson;
+  }
+  if(a.readyState===0){
+    await new Promise((ok,fail)=>{a.onloadedmetadata=ok;a.onerror=fail;a.load()});
+  }
+  if(n!==request)return;
+  a.currentTime=t;await a.play();
+ }catch(e){if(n===request)$('#now').textContent='请检查音频文件或点击播放器开始播放'}
+}
+function chooseFigure(g,i){
+ const pages=g.querySelectorAll('[data-fig]');
+ i=(i+pages.length)%pages.length;
+ pages.forEach((p,k)=>p.hidden=i!==k);
+ g.querySelector('.page-picker').selectedIndex=i;
+}
+document.addEventListener('change',e=>{
+ if(e.target.matches('.page-picker'))chooseFigure(e.target.closest('.gallery'),e.target.selectedIndex);
+});
+document.addEventListener('click',e=>{
+ const d=e.target.dataset;
+ const ref=e.target.closest('#qa a');
+ if(ref&&ref.hash===location.hash){e.preventDefault();jump()}
+ const open=e.target.closest('[data-open]');
+ if(open){
+   $('#lesson').value=lessons[Number(open.dataset.open)];$('#q').value='';
+   $('#toc').open=false;limit=12;mode=0;show();$('#lesson').scrollIntoView({block:'center'});
+ }
+ if(d.step){
+   const g=e.target.closest('.gallery');
+   chooseFigure(g,g.querySelector('.page-picker').selectedIndex+Number(d.step));
+ }
+ if(d.mode!==undefined){mode=+d.mode;limit=12;show()}
+ if(d.time!==undefined)listen(d.lesson,Number(d.time));
+
+});
+$('#q').oninput=$('#lesson').onchange=()=>{limit=12;show()};
+$('#more').onclick=()=>{limit+=12;show()};
+function jump(){
+ const b=all.find(x=>'#'+encodeURIComponent(x.id)===location.hash);
+ mode=0;limit=b?all.filter(x=>x.lesson===b.lesson).length:12;
+ $('#q').value='';$('#lesson').value=b?.lesson||'';show();
+ if(b){
+   const target=document.getElementById(b.id);
+   target.setAttribute('aria-current','location');
+   target.scrollIntoView();
+ }
+}
+window.onhashchange=jump;jump();
+</script></html>
