@@ -3,11 +3,10 @@
 import io
 import os
 import re
-from pathlib import Path
-from tempfile import NamedTemporaryFile
 
 import httpx
-from media import course_path
+from connection import MediaDenied, retry_read
+from media import atomic_output, course_path
 
 
 class RemoteMovie(io.RawIOBase):
@@ -42,6 +41,9 @@ class RemoteMovie(io.RawIOBase):
         return pos
 
     def _read_range(self, start):
+        return retry_read(self._request, start)
+
+    def _request(self, start):
         stop = start + self.chunk_size - 1
         headers = {"Range": f"bytes={start}-{stop}", "Accept-Encoding": "identity"}
         with self.client.stream(
@@ -50,6 +52,8 @@ class RemoteMovie(io.RawIOBase):
             match = re.fullmatch(
                 r"bytes (\d+)-(\d+)/(\d+)", response.headers.get("content-range", "")
             )
+            if response.status_code in (401, 403):
+                raise MediaDenied(f"媒体响应 {response.status_code}，请重新查询回放并核对授权。")
             if response.status_code != 206 or not match:
                 raise ValueError("该回放不支持分段读取")
             first, last, total = map(int, match.groups())
@@ -87,11 +91,9 @@ def extract(url, d, proxy):
     import av
 
     output = course_path(d, "audio.m4a")
-    with NamedTemporaryFile(dir=d, suffix=".m4a", delete=False) as tmp:
-        path = Path(tmp.name)
-    try:
+    with atomic_output(output) as path:
         with (
-            httpx.Client(proxy=proxy, timeout=90) as client,
+            httpx.Client(proxy=proxy, timeout=90, trust_env=False) as client,
             RemoteMovie(client, url) as movie,
             av.open(movie, mode="r", format="mp4") as source,
         ):
@@ -121,6 +123,3 @@ def extract(url, d, proxy):
                 expected and abs(samples / 24000 - expected) > max(2, expected * 0.005)
             ):
                 raise ValueError("回放音轨时长不完整")
-        path.replace(output)
-    finally:
-        path.unlink(missing_ok=True)

@@ -6,6 +6,19 @@
 
 **[下载离线演示](https://github.com/zongmoseu/seu-study-skill/releases/latest/download/seu-study-demo.html)**　·　[给 Codex 的操作指南](SKILL.md)　·　[单节测试](单节测试说明.md)　·　[本地验收](LOCAL_TEST.md)
 
+## Windows 快速开始
+
+安装 64 位 Python 3.12 或 3.11 和 Git，解压项目到可写目录。校内直接使用，校外先连接[学校官方 aTrust](https://vpn.seu.edu.cn)。双击 `start.cmd`，输入课程和教师，按提示在学校网页完成认证并选择一节课。启动器会选择兼容的 Python、创建环境并安装依赖，无需手动激活。详情见 [Windows 安装与排障](WINDOWS.md)。
+
+在 PowerShell 或 CMD 中可先检查网络，再查询当前学期。诊断不读取学校登录态。结果只说明入口连通性，课程、字幕、媒体与 PDF 权限分别以接口返回为准。
+
+~~~powershell
+.\start.cmd --doctor
+.\start.cmd "课程全名" "教师姓名" --list
+~~~
+
+连接中断时重跑原命令。普通下载会尝试续传具有强 ETag 且支持分段的回放。用 `--root "课程目录"` 可把单节或整学期资料放到独立短路径，勿在同一目录混用两种模式。
+
 ## 直接从东大云课堂获取课程
 
 准备 Python 3.11 或 3.12、Git 和能访问学校平台的网络。克隆仓库后运行以下命令，将课程和教师换成平台上的全名。Windows 可用 `py -3.12` 代替 `python3`。

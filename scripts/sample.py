@@ -7,7 +7,7 @@ import sys
 import zipfile
 from pathlib import Path
 
-from media import course_path, ffmpeg_exe, folder_name, read, write
+from media import atomic_output, course_path, ffmpeg_exe, folder_name, read, write
 from study import build
 
 
@@ -24,6 +24,7 @@ def pick(items, desc):
             x.get("title", ""),
             x.get("teacher", ""),
             x.get("teclId", ""),
+            "有 AI 内容标记，字幕以接口为准" if x.get("hasAiContent") else "",
         )
     choice = input("输入" + desc + "序号，回车选择第一个，输入 q 退出 ").strip() or "1"
     if not choice.isdigit() or not 1 <= int(choice) <= len(items):
@@ -47,7 +48,10 @@ def package(root, d):
         "转写.txt",
     ]
     names.extend(p.name for p in d.glob("*.jpg") if re.fullmatch(r"(p|frame)\d+\.jpg", p.name))
-    with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as zipout:
+    with (
+        atomic_output(archive) as tmp,
+        zipfile.ZipFile(tmp, "w", compression=zipfile.ZIP_DEFLATED) as zipout,
+    ):
         zipout.write(meta, "course.json")
         for name in names:
             path = d / name
@@ -62,6 +66,10 @@ def sample():
     parser.add_argument("teacher", nargs="?", help="教师姓名，可在运行时输入")
     parser.add_argument("--term", default="current", help="默认使用当前学期")
     action = parser.add_mutually_exclusive_group()
+    action.add_argument(
+        "--doctor", action="store_true", help="检查云课堂网络与浏览器，不读取登录态"
+    )
+    parser.add_argument("--root", type=Path, help="指定独立的课程输出目录")
     action.add_argument("--list", action="store_true", help="只列出云课堂课次，不下载")
     action.add_argument(
         "--semester", action="store_true", help="获取选定学期全部已发布课次，重跑可续传"
@@ -72,6 +80,10 @@ def sample():
         "--stream-audio", action="store_true", help="分段提取录音，不保存临时视频或匹配录屏"
     )
     args = parser.parse_args()
+    if args.doctor:
+        from connection import diagnose
+
+        return diagnose()
     course = (args.course or input("课程全名 ")).strip()
     teacher = (args.teacher or input("授课教师 ")).strip()
     if not course or not teacher:
@@ -83,7 +95,7 @@ def sample():
         if args.list or args.semester:
             args.course, args.teacher = course, teacher
             args.login, args.retry, args.date, args.model = True, False, None, "small"
-            root = fetch(args)
+            root = fetch(args, args.root)
             if root is not None:
                 if not any((root / "lessons").glob("*/blocks.json")):
                     raise ValueError("暂无已完成的课次，请核对回放状态和 failures.json 后重试")
@@ -95,11 +107,12 @@ def sample():
 
 def single_lesson(course, teacher, args):
     from campus import capture, lesson_key, service
+    from connection import retry_read
 
     ffmpeg_exe()
     srv = service(True)
     with srv._http() as client:
-        rows, info = srv._search(client, course, args.term)
+        rows, info = retry_read(srv._search, client, course, args.term)
         if not info["found"]:
             raise ValueError("未确认学期，请用 --term 指定学期。")
         matches = srv._exact_course_matches(rows, course, teacher)
@@ -112,21 +125,32 @@ def single_lesson(course, teacher, args):
             raise ValueError("未精确匹配课程和教师，请核对全名与学期。")
         chosen = pick(matches, "教学班")
         print(info["selectedSemester"], chosen["title"], chosen["teacher"])
-        lessons = srv._lessons(client, chosen)
+        lessons = retry_read(srv._lessons, client, chosen)
         # Prefer lessons with an official transcript, newest first within each group.
         lessons.sort(key=lambda x: (x["hasAiContent"], x["date"], x["time"]), reverse=True)
         item = pick(lessons, "课次")
         key = lesson_key(item)
-        root = course_path(
+        root = args.root or course_path(
             Path(__file__).resolve().parents[1], "data", folder_name(course, teacher), key
         )
         d = course_path(root, "lessons", key)
-        meta = {"course": course, "teacher": teacher, "term": info["selectedSemester"]}
-        if read(course_path(root, "course.json"), meta) != meta:
-            raise ValueError("目录已属于其他课程")
-        write(root / "course.json", meta)
+        meta = {
+            "course": course,
+            "teacher": teacher,
+            "term": info["selectedSemester"],
+            "classId": str(chosen["teclId"]),
+        }
+        saved = read(course_path(root, "course.json"), meta)
+        # Legacy single lessons had no classId. Only reuse the same lesson.
+        if (
+            any(saved.get(k) != v for k, v in meta.items() if k != "classId")
+            or (saved.get("classId", meta["classId"]) != meta["classId"])
+            or any(path != d for path in d.parent.glob("*") if path.is_dir())
+        ):
+            raise ValueError("目录已属于其他课程、班级或课次，请指定独立的 --root。")
+        write(root / "course.json", {**saved, **meta})
         print("只测试以下课次", item["date"], item["time"], flush=True)
-        if not (d / "blocks.json").exists():
+        if not course_path(d, "blocks.json").exists():
             for msg in capture(client, item, d, "small", stream_audio=args.stream_audio):
                 print(msg)
     build(root)
@@ -139,17 +163,25 @@ def single_lesson(course, teacher, args):
 
 
 if __name__ == "__main__":
+    from media import utf8_console
+
+    utf8_console()
     os.umask(0o077)
     try:
         sample()
     except KeyboardInterrupt:
         sys.exit("已取消。")
     except Exception as e:  # noqa: BLE001 - keep signed URLs out of the CLI
-        if type(e).__name__ in ("ConnectError", "ConnectTimeout", "ProxyError"):
-            sys.exit("云课堂连接失败。请检查校园网，macOS 多网卡时可指定 --campus-interface en0。")
+        if isinstance(e, PermissionError):
+            sys.exit("请关闭占用文件的程序，并确认课程目录可写。")
+        if "connection" in sys.modules:
+            from connection import error_hint
+
+            if hint := error_hint(e):
+                sys.exit(hint)
         print(
             str(e)
-            if type(e) is ValueError or type(e).__name__ == "ReplayUnavailable"
+            if type(e) is ValueError or type(e).__name__ in ("ReplayUnavailable", "MediaDenied")
             else type(e).__name__ + "，请检查网络、浏览器登录和依赖安装。"
         )
         sys.exit(1)

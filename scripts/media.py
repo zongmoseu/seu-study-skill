@@ -1,35 +1,67 @@
 """Local media, page timing, and speech processing."""
 
+import hashlib
 import json
 import math
+import os
 import re
 import shutil
+import stat
 import subprocess
+import sys
 import tempfile
-from contextlib import closing
+import time
+from contextlib import closing, contextmanager
 from functools import lru_cache
 from pathlib import Path
 
 
+def utf8_console():
+    if os.name == "nt":
+        for stream in (sys.stdin, sys.stdout, sys.stderr):
+            if hasattr(stream, "reconfigure"):
+                stream.reconfigure(encoding="utf-8")
+
+
 def read(p, default=None):
-    return json.loads(p.read_text("utf-8")) if p.exists() else default
+    return json.loads(p.read_text("utf-8-sig")) if p.exists() else default
+
+
+def replace_file(source, target):
+    for attempt in range(4):
+        try:
+            source.replace(target)
+            return
+        except PermissionError as error:
+            if attempt == 3:
+                raise PermissionError("目标文件被占用或没有写入权限") from error
+            time.sleep(0.1 * 2**attempt)
+
+
+@contextmanager
+def atomic_output(target):
+    """Close before reopening on Windows. Commit only a completed output."""
+    with tempfile.NamedTemporaryFile(dir=target.parent, suffix=target.suffix, delete=False) as f:
+        temp = Path(f.name)
+    try:
+        yield temp
+        replace_file(temp, target)
+    finally:
+        temp.unlink(missing_ok=True)
 
 
 def write(p, x):
     p.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile(dir=p.parent, delete=False) as f:
-        temp = Path(f.name)
-    try:
+    with atomic_output(p) as temp:
         temp.write_text(json.dumps(x, ensure_ascii=False, indent=2, allow_nan=False), "utf-8")
-        temp.replace(p)
-    finally:
-        temp.unlink(missing_ok=True)
 
 
 def folder_name(course, teacher):
     name = re.sub(r"[^\w-]+", "_", course + "-" + teacher).strip("_-")[:75]
     if not name:
         raise ValueError("课程和教师姓名请至少包含一个文字或数字")
+    if os.name == "nt" and len(name) > 44:
+        name = name[:35] + "-" + hashlib.sha256((course + "\0" + teacher).encode()).hexdigest()[:8]
     return name
 
 
@@ -40,7 +72,20 @@ def course_path(root, *parts):
         if not part or part in (".", "..") or "/" in part or "\\" in part or ":" in part:
             raise ValueError("无效的课程文件名")
         path = path / part
-        if path.is_symlink():
+        if os.name == "nt":
+            if (
+                re.fullmatch(r"(?i)(CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])(\..*)?", part)
+                or part.endswith((" ", "."))
+                or any(c in part for c in '<>"|?*')
+            ):
+                raise ValueError("Windows 文件名无效，请更换课次或目录名")
+            if len(str(path.absolute()).encode("utf-16-le")) // 2 >= 248:
+                raise ValueError("课程路径过长，请移到较短的可写目录或用 --root 指定短路径。")
+        if path.is_symlink() or (
+            os.name == "nt"
+            and path.exists()
+            and getattr(path.lstat(), "st_reparse_tag", 0) == stat.IO_REPARSE_TAG_MOUNT_POINT
+        ):
             raise ValueError("课程文件和子目录不能是符号链接")
     return path
 
@@ -125,33 +170,32 @@ def ffmpeg_exe():
 def audio(source, d):
     p = d / "audio.m4a"
     if not p.exists():
-        tmp = d / "tmp.m4a"
-        run(
-            [
-                ffmpeg_exe(),
-                "-nostdin",
-                "-loglevel",
-                "error",
-                "-y",
-                "-i",
-                str(source),
-                "-map",
-                "0:a:0",
-                "-vn",
-                "-ac",
-                "1",
-                "-ar",
-                "24000",
-                "-c:a",
-                "aac",
-                "-b:a",
-                "64k",
-                "-movflags",
-                "+faststart",
-                str(tmp),
-            ]
-        )
-        tmp.replace(p)
+        with atomic_output(p) as tmp:
+            run(
+                [
+                    ffmpeg_exe(),
+                    "-nostdin",
+                    "-loglevel",
+                    "error",
+                    "-y",
+                    "-i",
+                    str(source),
+                    "-map",
+                    "0:a:0",
+                    "-vn",
+                    "-ac",
+                    "1",
+                    "-ar",
+                    "24000",
+                    "-c:a",
+                    "aac",
+                    "-b:a",
+                    "64k",
+                    "-movflags",
+                    "+faststart",
+                    str(tmp),
+                ]
+            )
     if not shutil.which("ffprobe"):
         import av
 

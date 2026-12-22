@@ -11,7 +11,7 @@ import tempfile
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from media import clock, course_path, grams, prepare, read, subtitles, write
+from media import atomic_output, clock, course_path, grams, prepare, read, subtitles, write
 from overview import outline_for
 from overview import render as render_overview
 
@@ -155,7 +155,7 @@ def validate(b, answer):
             raise ValueError("例题引用了未登记的配图")
     if not answer["title"].strip():
         raise ValueError("缺少标题")
-    if answer["extra"] and (not b["page"] or "推测" in b["method"]):
+    if answer["extra"] and (b.get("referenceOnly") or not b["page"] or "推测" in b["method"]):
         raise ValueError("未可靠对齐的页面不能判定课件外补充")
     for e in answer["extra"] + answer["exam"]:
         if not e["quote"].strip() or not any(e["quote"] in x["text"] for x in b["rows"]):
@@ -546,9 +546,7 @@ def pack(root):
     if not marker:
         raise ValueError("请先用当前版本重新构建阅读器")
     dest = course_path(root, "独立阅读版.html")
-    with tempfile.NamedTemporaryFile(dir=root, delete=False) as temp:
-        path = Path(temp.name)
-    try:
+    with atomic_output(dest) as path:
         with path.open("wb") as output:
             output.write(before.encode("utf-8") + b"const bundled={")
             for i, file in enumerate(sorted(files)):
@@ -564,9 +562,6 @@ def pack(root):
                         output.write(base64.b64encode(chunk))
                 output.write(b'"')
             output.write(b"};" + after.encode("utf-8"))
-        path.replace(dest)
-    finally:
-        path.unlink(missing_ok=True)
     print(dest)
 
 
@@ -645,11 +640,20 @@ def main():
 
 
 if __name__ == "__main__":
+    from media import utf8_console
+
+    utf8_console()
     try:
         main()
     except Exception as e:  # noqa: BLE001 - sanitize the final CLI error
         # Never print signed media URLs, remote response bodies or credentials.
+        if "fetch" in sys.argv and "connection" in sys.modules:
+            from connection import error_hint
+
+            if hint := error_hint(e):
+                sys.exit(hint)
         hints = {
+            "PermissionError": "请关闭占用文件的程序，并确认课程目录可写。",
             "CampusAuthError": "校园登录未完成，请在有校园访问权限的终端用 --login 登录，必要时完成学校验证。",
             "ConnectError": "无法连接云课堂，请检查校园网。macOS 多网卡时可指定 --campus-interface en0。",
             "ProxyError": "校园网连接失败，请核对网卡、校园 DNS 与学校服务状态。",
