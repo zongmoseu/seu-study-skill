@@ -1,4 +1,4 @@
-"""One-session launcher for a computer with approved access to the university network."""
+"""Launch a cloud classroom lookup, a single lesson or an entire semester."""
 
 import hashlib
 import os

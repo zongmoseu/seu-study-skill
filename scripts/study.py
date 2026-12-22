@@ -582,6 +582,10 @@ def main():
         q.add_argument("--term", default="current" if cmd == "fetch" else "本地资料")
         q.add_argument("--model", default="small")
         if cmd == "fetch":
+            q.add_argument(
+                "--stream-audio", action="store_true", help="分段提取录音，不保存临时视频或匹配录屏"
+            )
+            q.add_argument("--campus-interface", help="macOS 可指定连接校园网的网卡，如 en0")
             for opt in ("login", "list", "retry"):
                 q.add_argument("--" + opt, action="store_true")
             q.add_argument("--date")
@@ -625,8 +629,10 @@ def main():
         return search(root, a.query, a.limit, a.fuzzy)
     if a.cmd == "fetch":
         from campus import fetch
+        from campus_network import campus_network
 
-        fetch(a, root)
+        with campus_network(a.campus_interface):
+            fetch(a, root)
         if a.list:
             return
     if a.cmd == "ingest":
@@ -645,6 +651,8 @@ if __name__ == "__main__":
         # Never print signed media URLs, remote response bodies or credentials.
         hints = {
             "CampusAuthError": "校园登录未完成，请在有校园访问权限的终端用 --login 登录，必要时完成学校验证。",
+            "ConnectError": "无法连接云课堂，请检查校园网。macOS 多网卡时可指定 --campus-interface en0。",
+            "ProxyError": "校园网连接失败，请核对网卡、校园 DNS 与学校服务状态。",
             "CourseAPIError": "课程接口未返回可用数据，请检查校园网络、账号权限和学期。",
             "CalledProcessError": "ffmpeg 无法解码，请确认文件完整且含有音轨。",
             "ModuleNotFoundError": "请在项目虚拟环境安装 requirements.txt。",

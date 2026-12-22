@@ -1,10 +1,36 @@
 # 课堂手记 · seu-study
 
-把课堂录音、字幕和课件整理成一套可以检索、回听和自学的课程笔记。支持本地文件和东南大学云课堂已获授权的回放。
+输入课程名和教师姓名，直接从东南大学云课堂获取本人获准保存的回放音轨、字幕和可导出课件，再整理成能检索、回听和自学的课程笔记。也支持导入自己的文件。
 
 **作者　罗丽（东南大学）**　·　[MIT 许可证](LICENSE)　·　个人开发，未经校方背书
 
 **[下载离线演示](https://github.com/zongmoseu/seu-study-skill/releases/latest/download/seu-study-demo.html)**　·　[给 Codex 的操作指南](SKILL.md)　·　[单节测试](单节测试说明.md)　·　[本地验收](LOCAL_TEST.md)
+
+## 直接从东大云课堂获取课程
+
+准备 Python 3.11 或 3.12、Git 和能访问学校平台的网络。克隆仓库后运行以下命令，将课程和教师换成平台上的全名。Windows 可用 `py -3.12` 代替 `python3`。
+
+~~~bash
+git clone https://github.com/zongmoseu/seu-study-skill.git seu-study
+cd seu-study
+python3 start.py "课程全名" "教师姓名" --list
+~~~
+
+首次启动会准备环境。需要认证时，仅在弹出的学校官方页面亲自登录。`--list` 只列出当前学期的课次。课次出现在目录时，回放可能还无法播放。程序会把空回放记为 ReplayUnavailable，重新运行整学期命令时会重试。确认教学班后，选择以下一种方式。
+
+| 想做什么 | 从仓库根目录运行 |
+| --- | --- |
+| 选择一节课 | `python3 start.py "课程全名" "教师姓名"` |
+| 获取整学期已发布课次 | `python3 start.py "课程全名" "教师姓名" --semester` |
+| 指定学期或同名教学班 | 在命令后加 `--term "学期名称"` 或 `--class-id 教学班编号` |
+
+整学期模式按课程、教师、学期和教学班分目录保存到 `data/`，重复运行跳过已处理的课次。获取后打开 `overview.html`，再让 Codex 按 [SKILL.md](SKILL.md) 整理讲义和教材。无需事先手动下载回放。平台限制课件导出时只能取得允许的资料。
+
+**磁盘空间较少时**　可加 `--stream-audio`。该模式通过分段请求读取支持 HTTP Range 的授权 MP4，只保存提取的音频、可用字幕和允许导出的 PDF，跳过录屏匹配。它节省临时磁盘空间，仍可能传输完整视频数据。转写模型需要另备空间。
+
+**macOS 多网卡连接**　如果已接入校园网而云课堂连接失败，可在命令末尾加 `--campus-interface en0`。用 `networksetup -listallhardwareports` 核实 Wi-Fi 网卡名。该参数仅为本次命令中的学校 HTTPS 请求指定网卡和该网卡的 DNS，不修改系统网络设置。默认使用系统网络。
+
+## 离线演示
 
 下载演示 HTML，用浏览器打开。搜索“卷积”，展开第二讲的转写，点击时间回听。再看“考试原话”和“AI 考点预测”如何区分。演示含两节自编短课、合成语音以及按讲稿准备的字幕和笔记，无需登录或安装软件。
 
@@ -27,13 +53,11 @@
 
 `overview.html` 是学期入口，`index.html` 是本地阅读器。`pack` 生成内嵌音频、图片和可用 PDF 的独立阅读版，适合短课。整学期优先使用目录版，避免大文件占用过多内存。GitHub 文件页只显示 HTML 源码，需下载后在本机打开。
 
-## 先用示例试跑
+## 用示例试跑
 
 准备 Python 3.11 或 3.12 和 Git。以下命令从项目根目录运行。只读示例、检索和重建已整理的资料不需要第三方 Python 包。
 
 ~~~bash
-git clone https://github.com/zongmoseu/seu-study-skill.git seu-study
-cd seu-study
 python3 scripts/study.py --root 示例课程 search "卷积" --limit 0
 python3 scripts/study.py --root 示例课程 pack
 ~~~
@@ -68,7 +92,7 @@ python3 -m venv .venv
 - `--screen` 接收与录音同步开始、允许处理的课件录屏。画面匹配约每 2 秒一次。无 PDF 时可从自行提供的录屏提取关键帧。仅靠文字推测的页码需要校对。
 - 已核实的翻页时间可存入课次目录 `timing.json`，例如 `[[0,1],[15.02,2]]`，每项为起始秒数和从 1 开始的页码。允许回翻，未知页码用 `null`。然后执行 `.venv/bin/python scripts/study.py --root data/demo realign 第01讲`。修改转写、时间或原图后，来源变化的笔记会标记为待重新整理。
 
-## 获取授权课程
+## 高级用法 · 指定云课堂输出目录
 
 初次测试可直接运行 `python3 start.py`，按提示输入课程和教师。它会准备独立环境、打开必要的登录页面，让你选一节课。详见[单节测试说明](单节测试说明.md)。
 

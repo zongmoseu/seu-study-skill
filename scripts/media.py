@@ -26,6 +26,13 @@ def write(p, x):
         temp.unlink(missing_ok=True)
 
 
+def folder_name(course, teacher):
+    name = re.sub(r"[^\w-]+", "_", course + "-" + teacher).strip("_-")[:75]
+    if not name:
+        raise ValueError("课程和教师姓名请至少包含一个文字或数字")
+    return name
+
+
 def course_path(root, *parts):
     """Refuse symlinks or path traversal inside a course, including output folders."""
     path = root

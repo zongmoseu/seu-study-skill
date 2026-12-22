@@ -1,4 +1,4 @@
-"""Run a single authorized class sample. No automatically uploaded files."""
+"""Launch an authorized cloud classroom lookup, one lesson or the entire term."""
 
 import argparse
 import os
@@ -7,7 +7,7 @@ import sys
 import zipfile
 from pathlib import Path
 
-from media import course_path, ffmpeg_exe, read, write
+from media import course_path, ffmpeg_exe, folder_name, read, write
 from study import build
 
 
@@ -56,23 +56,44 @@ def package(root, d):
     return archive
 
 
-def folder_name(course, teacher):
-    name = re.sub(r"[^\w-]+", "_", course + "-" + teacher).strip("_-")[:75]
-    if not name:
-        raise ValueError("课程和教师姓名请至少包含一个文字或数字")
-    return name
-
-
 def sample():
-    parser = argparse.ArgumentParser(description="通过学校认证页面选择一个已获授权的课次")
+    parser = argparse.ArgumentParser(description="直接从东大云课堂获取授权回放，默认交互选择一节")
     parser.add_argument("course", nargs="?", help="课程全名，可在运行时输入")
     parser.add_argument("teacher", nargs="?", help="教师姓名，可在运行时输入")
     parser.add_argument("--term", default="current", help="默认使用当前学期")
+    action = parser.add_mutually_exclusive_group()
+    action.add_argument("--list", action="store_true", help="只列出云课堂课次，不下载")
+    action.add_argument(
+        "--semester", action="store_true", help="获取选定学期全部已发布课次，重跑可续传"
+    )
+    parser.add_argument("--class-id", help="指定教学班编号")
+    parser.add_argument("--campus-interface", help="macOS 可指定连接校园网的网卡，如 en0")
+    parser.add_argument(
+        "--stream-audio", action="store_true", help="分段提取录音，不保存临时视频或匹配录屏"
+    )
     args = parser.parse_args()
     course = (args.course or input("课程全名 ")).strip()
     teacher = (args.teacher or input("授课教师 ")).strip()
     if not course or not teacher:
         raise ValueError("课程全名和授课教师不能为空")
+    from campus import fetch
+    from campus_network import campus_network
+
+    with campus_network(args.campus_interface):
+        if args.list or args.semester:
+            args.course, args.teacher = course, teacher
+            args.login, args.retry, args.date, args.model = True, False, None, "small"
+            root = fetch(args)
+            if root is not None:
+                if not any((root / "lessons").glob("*/blocks.json")):
+                    raise ValueError("暂无已完成的课次，请核对回放状态和 failures.json 后重试")
+                build(root)
+                print("学期总览", root / "overview.html")
+            return
+        single_lesson(course, teacher, args)
+
+
+def single_lesson(course, teacher, args):
     from campus import capture, lesson_key, service
 
     ffmpeg_exe()
@@ -82,6 +103,8 @@ def sample():
         if not info["found"]:
             raise ValueError("未确认学期，请用 --term 指定学期。")
         matches = srv._exact_course_matches(rows, course, teacher)
+        if args.class_id:
+            matches = [x for x in matches if str(x["teclId"]) == args.class_id]
         if not matches:
             print("平台返回的候选课程")
             for x in rows[:20]:
@@ -104,7 +127,7 @@ def sample():
         write(root / "course.json", meta)
         print("只测试以下课次", item["date"], item["time"], flush=True)
         if not (d / "blocks.json").exists():
-            for msg in capture(client, item, d, "small"):
+            for msg in capture(client, item, d, "small", stream_audio=args.stream_audio):
                 print(msg)
     build(root)
     blocks = read(d / "blocks.json")
@@ -122,9 +145,11 @@ if __name__ == "__main__":
     except KeyboardInterrupt:
         sys.exit("已取消。")
     except Exception as e:  # noqa: BLE001 - keep signed URLs out of the CLI
+        if type(e).__name__ in ("ConnectError", "ConnectTimeout", "ProxyError"):
+            sys.exit("云课堂连接失败。请检查校园网，macOS 多网卡时可指定 --campus-interface en0。")
         print(
             str(e)
-            if type(e) is ValueError
+            if type(e) is ValueError or type(e).__name__ == "ReplayUnavailable"
             else type(e).__name__ + "，请检查网络、浏览器登录和依赖安装。"
         )
         sys.exit(1)

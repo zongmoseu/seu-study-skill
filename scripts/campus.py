@@ -8,7 +8,12 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 import httpx
-from media import audio, checked_rows, course_path, official, prepare, read, write
+from campus_network import media_proxy
+from media import audio, checked_rows, course_path, folder_name, official, prepare, read, write
+
+
+class ReplayUnavailable(ValueError):
+    """A timetable entry exists, but the platform returned no playable stream."""
 
 
 def service(login):
@@ -52,7 +57,7 @@ def slide_markers(docs):
     return marks
 
 
-def download(url, path):
+def check_media_url(url):
     u = urlsplit(url)
     if (
         u.scheme != "https"
@@ -60,7 +65,13 @@ def download(url, path):
         or not (u.hostname or "").endswith(".seu.edu.cn")
     ):
         raise ValueError("媒体地址不在已支持的校园 HTTPS 域内")
-    with httpx.stream("GET", url, timeout=90, follow_redirects=False) as response:
+
+
+def download(url, path):
+    check_media_url(url)
+    with httpx.stream(
+        "GET", url, timeout=90, follow_redirects=False, proxy=media_proxy.get()
+    ) as response:
         if response.status_code != 200:
             raise ValueError(f"媒体响应 {response.status_code}")
         with path.open("wb") as file:
@@ -68,14 +79,16 @@ def download(url, path):
                 file.write(chunk)
 
 
-def capture(client, item, d, model):
+def capture(client, item, d, model, *, stream_audio=False):
     from seudaily.campus_auth import CampusAuthError
     from seudaily.campus_endpoints import COURSE_ENDPOINTS
     from seudaily.course_http import CourseAPIError
 
     cid = item["courseId"]
+    streams = [s for s in (client.play(cid).get("courseVodViewList") or []) if s.get("url")]
+    if not streams and not (d / "audio.m4a").is_file():
+        raise ReplayUnavailable("课次已列出，平台暂未提供回放。可在回放可用后重试。")
     d.mkdir(exist_ok=True, parents=True)
-    streams = [s for s in client.play(cid).get("courseVodViewList", []) if s.get("url")]
 
     def by_num(i):
         return next((s for s in streams if str(s.get("viewNum")) == str(i)), None)
@@ -131,8 +144,14 @@ def capture(client, item, d, model):
                 streams, key=lambda x: {"5": 0, "3": 1, "1": 3}.get(str(x.get("viewNum")), 2)
             ):
                 try:
-                    download(view["url"], source)
-                    audio(source, d)
+                    if stream_audio:
+                        from stream_audio import extract
+
+                        check_media_url(view["url"])
+                        extract(view["url"], d, media_proxy.get())
+                    else:
+                        download(view["url"], source)
+                        audio(source, d)
                     break
                 except (httpx.HTTPError, ValueError, subprocess.CalledProcessError):
                     continue
@@ -147,7 +166,7 @@ def capture(client, item, d, model):
                 warning.append("字幕时间异常，改用本地转写")
         screen = by_num(1)
         video = None
-        if screen and not (d / "restricted").exists():
+        if screen and not stream_audio and not (d / "restricted").exists():
             try:
                 download(screen["url"], source)
                 video = source
@@ -159,7 +178,18 @@ def capture(client, item, d, model):
     return warning
 
 
-def fetch(args, root):
+def term_root(meta):
+    base = course_path(Path("data"), folder_name(meta["course"], meta["teacher"]))
+    # Older collections used the semester name alone. Only resume an exact class match.
+    if re.fullmatch(r"[\w-]+", meta["term"]):
+        previous = course_path(base, meta["term"])
+        saved = read(course_path(previous, "course.json"), {})
+        if all(saved.get(k) == v for k, v in meta.items()):
+            return previous
+    return course_path(base, folder_name(meta["term"], meta["classId"]))
+
+
+def fetch(args, root=None):
     srv = service(args.login)
     with srv._http() as client:
         found, info = srv._search(client, args.course, args.term)
@@ -184,11 +214,19 @@ def fetch(args, root):
             "term": info["selectedSemester"],
             "classId": str(chosen["teclId"]),
         }
-        print(meta["term"], chosen["title"], chosen["teacher"], len(lessons), "个课次")
+        print(
+            meta["term"],
+            chosen["title"],
+            chosen["teacher"],
+            len(lessons),
+            "个目录课次，回放以实际可用为准",
+        )
         if args.list:
             for x in lessons:
                 print(x["date"], x["time"], x["title"])
             return
+        if root is None:
+            root = term_root(meta)
         chosen_lessons = [x for x in lessons if not args.date or x["date"] == args.date]
         if not chosen_lessons:
             raise ValueError("没有该日期的课")
@@ -208,8 +246,15 @@ def fetch(args, root):
                 continue
             print(item["date"], item["time"], flush=True)
             try:
-                print(" ".join(capture(client, item, d, args.model)) or "已处理", flush=True)
+                options = {"stream_audio": True} if getattr(args, "stream_audio", False) else {}
+                print(
+                    " ".join(capture(client, item, d, args.model, **options)) or "已处理",
+                    flush=True,
+                )
                 failed.pop(key, None)
+            except ReplayUnavailable as e:
+                failed[key] = type(e).__name__
+                print(str(e), flush=True)
             except Exception as e:  # noqa: BLE001 - isolate failures and record only their type
                 failed[key] = type(e).__name__
                 print("本节未完成", type(e).__name__, flush=True)
@@ -219,4 +264,5 @@ def fetch(args, root):
                 write(log, sorted(failed.items()))
         write(log, sorted(failed.items()))
         if failed:
-            print("有课次失败，见 failures.json，重新运行可续传")
+            print("有课次尚未获取，见 failures.json，重新运行可续传")
+        return root
