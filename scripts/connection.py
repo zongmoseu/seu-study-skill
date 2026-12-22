@@ -113,9 +113,11 @@ def error_hint(error):
     return None
 
 
-def http_check(url, trust_env):
+def http_check(url, trust_env, *, proxy=None):
     try:
-        with httpx.Client(trust_env=trust_env, timeout=8, follow_redirects=False) as client:
+        with httpx.Client(
+            trust_env=trust_env, proxy=proxy, timeout=8, follow_redirects=False
+        ) as client:
             response = client.get(url)
             if response.status_code == 200 and 'id="app"' in response.text:
                 return "通过"
@@ -126,7 +128,7 @@ def http_check(url, trust_env):
         return type(error).__name__
 
 
-def browser_check(url):
+def browser_check(url, *, proxy=None):
     from playwright.sync_api import Error, sync_playwright
     from seudaily.browser_runtime import launch_browser
 
@@ -134,7 +136,8 @@ def browser_check(url):
         with sync_playwright() as pw:
             browser = launch_browser(pw, visible=False)
             try:
-                page = browser.new_page()
+                options = {"proxy": {"server": proxy}} if proxy else {}
+                page = browser.new_page(**options)
                 response = page.goto(url, wait_until="domcontentloaded", timeout=15000)
                 if (
                     response
@@ -150,8 +153,27 @@ def browser_check(url):
         return "浏览器证书失败" if "ERR_CERT" in str(error) else "启动或访问失败"
 
 
-def diagnose():
+def diagnose(config=None):
     from seudaily.campus_endpoints import UI_URL
+
+    if config is not None:
+        from campus_network import media_proxy, resolve
+
+        proxy = media_proxy.get()
+        if not proxy:
+            raise ValueError("指定网卡的连接未建立")
+        try:
+            resolve(PORTAL, *config)
+        except OSError:
+            print("指定网卡 DNS 解析失败，请核对网卡和校园网连接")
+            raise SystemExit(1) from None
+        print("指定网卡 DNS 正常")
+        direct = http_check(UI_URL, False, proxy=proxy)
+        browser = browser_check(UI_URL, proxy=proxy)
+        print("指定网卡 Python", direct, "｜浏览器", browser)
+        if direct != "通过" or browser != "通过":
+            raise SystemExit(1)
+        return
 
     route = windows_route()
     if sys.platform == "win32":

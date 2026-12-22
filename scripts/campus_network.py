@@ -125,7 +125,7 @@ def campus_network(interface=None):
                 patch.object(campus_auth, "campus_proxy", return_value=address),
                 patch.object(browser_runtime, "campus_proxy", return_value=address),
             ):
-                yield
+                yield config
         finally:
             media_proxy.reset(token)
             server.shutdown()

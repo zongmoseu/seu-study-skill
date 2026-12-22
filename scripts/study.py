@@ -121,7 +121,7 @@ def blocks(root):
     return out
 
 
-def validate(b, answer):
+def validate(b, answer, *, stored=False):
     def check(schema, obj):
         if not isinstance(obj, type(schema)):
             raise ValueError("分析字段类型错误")
@@ -155,11 +155,23 @@ def validate(b, answer):
             raise ValueError("例题引用了未登记的配图")
     if not answer["title"].strip():
         raise ValueError("缺少标题")
-    if answer["extra"] and (b.get("referenceOnly") or not b["page"] or "推测" in b["method"]):
+    if answer["extra"] and (
+        not b["page"] or "推测" in b["method"] or (b.get("referenceOnly") and not stored)
+    ):
         raise ValueError("未可靠对齐的页面不能判定课件外补充")
     for e in answer["extra"] + answer["exam"]:
         if not e["quote"].strip() or not any(e["quote"] in x["text"] for x in b["rows"]):
             raise ValueError("找不到对应的逐字引文 " + b["id"])
+
+    # Earlier versions accepted extras for time markers. Keep the verified quotes
+    # available for review without rewriting the original note.
+    if stored and b.get("referenceOnly") and answer["extra"]:
+        issues = [
+            f"旧版口头补充仅有时间定位，需对照课件核实。原话“{e['quote']}”　{e['detail']}"
+            for e in answer["extra"]
+        ]
+        return {**answer, "extra": [], "review": [*answer.get("review", []), *issues]}
+    return answer
 
 
 def checked_note(root, b, ans):
@@ -301,7 +313,7 @@ def collect(root):
         note = read(course_path(root, "notes", b["id"] + ".json"), {})
         ans = note.get("answer") if note.get("source") == h else None
         if ans:
-            validate(b, ans)
+            ans = validate(b, ans, stored=True)
         candidates = [
             row["text"]
             for row in b["rows"]
@@ -500,6 +512,8 @@ def ingest(root, a):
     saved = read(course_path(root, "course.json"), meta)
     if any(saved.get(k) != v for k, v in meta.items()):
         raise ValueError("请选择独立的课程目录")
+    if saved.get("collectionMode") == "single" or course_path(root, "单节课堂资料.zip").exists():
+        raise ValueError("单节目录不能追加其他课次，请指定独立的 --root")
     if not re.fullmatch(r"[\w-]+", a.lesson):
         raise ValueError("课次编号只使用文字、数字、下划线或短横线")
     target = course_path(root, "lessons", a.lesson)

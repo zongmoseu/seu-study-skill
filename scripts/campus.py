@@ -268,7 +268,7 @@ def capture(client, item, d, model, *, stream_audio=False):
             try:
                 download(screen["url"], source)
                 video = source
-            except httpx.TransportError:
+            except (MediaDenied, httpx.TransportError):
                 raise
             except (httpx.HTTPError, ValueError):
                 warning.append("未取得屏幕流")
@@ -289,7 +289,44 @@ def term_root(meta):
     return course_path(base, folder_name(meta["term"], meta["classId"]))
 
 
+def bind_collection(root, meta, *, single_key=None):
+    """Bind the output mode before capture, even when the first download fails."""
+    path = course_path(root, "course.json")
+    saved = read(path, meta)
+    mode = "single" if single_key else "semester"
+    lessons = course_path(root, "lessons")
+    existing = {d.name for d in lessons.glob("*") if d.is_dir()}
+    # Legacy semester runs wrote a ledger even for one date. An unmarked
+    # lone lesson may be an interrupted single capture with no ZIP yet.
+    ledger = course_path(root, "failures.json").exists()
+    archive = course_path(root, "单节课堂资料.zip").exists()
+    previous = saved.get("collectionMode")
+    if previous is None:
+        if ledger or len(existing) > 1:
+            previous = "semester"
+        elif archive or existing:
+            previous = "single"
+    if (previous and previous != mode) or (single_key and ledger) or (not single_key and archive):
+        raise ValueError("单节和学期目录须分开，请另选 --root")
+    if single_key and (
+        saved.get("singleLesson", single_key) != single_key or existing - {single_key}
+    ):
+        raise ValueError("单节目录只能保存同一课次，请另选 --root")
+    for key, value in meta.items():
+        # A legacy single lesson lacked a class ID. Require its exact lesson key.
+        if key == "classId" and key not in saved and single_key and existing == {single_key}:
+            continue
+        if saved.get(key) != value:
+            raise ValueError("目录已属于其他课程、班级或学期，请另选 --root")
+    bound = {**saved, **meta, "collectionMode": mode}
+    if single_key:
+        bound["singleLesson"] = single_key
+    write(path, bound)
+
+
 def fetch(args, root=None):
+    from seudaily.campus_auth import CampusAuthError
+
     srv = service(args.login)
     with srv._http() as client:
         found, info = retry_read(srv._search, client, args.course, args.term)
@@ -336,12 +373,10 @@ def fetch(args, root=None):
         chosen_lessons = [x for x in lessons if not args.date or x["date"] == args.date]
         if not chosen_lessons:
             raise ValueError("没有该日期的课")
-        saved = read(course_path(root, "course.json"), meta)
-        if any(saved.get(k) != v for k, v in meta.items()):
-            raise ValueError("目录已属于其他班级或学期，请改用新目录")
-        write(root / "course.json", saved)
+        bind_collection(root, meta)
         log = course_path(root, "failures.json")
         failed = dict(read(log, []))
+        pending = []
         for item in chosen_lessons:
             key = lesson_key(item)
             d = course_path(root, "lessons", key)
@@ -350,6 +385,12 @@ def fetch(args, root=None):
                 continue
             if args.retry and key not in failed:
                 continue
+            pending.append((key, item, d))
+            failed.setdefault(key, "NotStarted")
+        # Persist the selection before the first request so --retry also covers
+        # untouched lessons after a transport failure or process interruption.
+        write(log, sorted(failed.items()))
+        for key, item, d in pending:
             print(item["date"], item["time"], flush=True)
             try:
                 options = {"stream_audio": True} if getattr(args, "stream_audio", False) else {}
@@ -361,17 +402,15 @@ def fetch(args, root=None):
             except (ReplayUnavailable, MediaDenied) as e:
                 failed[key] = type(e).__name__
                 print(str(e), flush=True)
+            except (CampusAuthError, httpx.TransportError) as e:
+                failed[key] = type(e).__name__
+                print("获取中断，未完成和未开始的课次已记录，恢复连接或认证后可重跑。", flush=True)
+                raise
             except Exception as e:  # noqa: BLE001 - isolate failures and record only their type
                 failed[key] = type(e).__name__
                 print("本节未完成", type(e).__name__, flush=True)
-                if type(e).__name__ == "CampusAuthError" or isinstance(e, httpx.TransportError):
-                    from connection import error_hint
-
-                    print(error_hint(e))
-                    break
             finally:
                 write(log, sorted(failed.items()))
-        write(log, sorted(failed.items()))
         if failed:
             print("有课次尚未获取，见 failures.json，重新运行可续传")
         return root

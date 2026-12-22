@@ -7,7 +7,7 @@ import sys
 import zipfile
 from pathlib import Path
 
-from media import atomic_output, course_path, ffmpeg_exe, folder_name, read, write
+from media import atomic_output, course_path, ffmpeg_exe, folder_name, read
 from study import build
 
 
@@ -80,16 +80,18 @@ def sample():
         "--stream-audio", action="store_true", help="分段提取录音，不保存临时视频或匹配录屏"
     )
     args = parser.parse_args()
+    from campus_network import campus_network
+
     if args.doctor:
         from connection import diagnose
 
-        return diagnose()
+        with campus_network(args.campus_interface) as config:
+            return diagnose(config)
     course = (args.course or input("课程全名 ")).strip()
     teacher = (args.teacher or input("授课教师 ")).strip()
     if not course or not teacher:
         raise ValueError("课程全名和授课教师不能为空")
     from campus import fetch
-    from campus_network import campus_network
 
     with campus_network(args.campus_interface):
         if args.list or args.semester:
@@ -106,7 +108,7 @@ def sample():
 
 
 def single_lesson(course, teacher, args):
-    from campus import capture, lesson_key, service
+    from campus import bind_collection, capture, lesson_key, service
     from connection import retry_read
 
     ffmpeg_exe()
@@ -140,15 +142,7 @@ def single_lesson(course, teacher, args):
             "term": info["selectedSemester"],
             "classId": str(chosen["teclId"]),
         }
-        saved = read(course_path(root, "course.json"), meta)
-        # Legacy single lessons had no classId. Only reuse the same lesson.
-        if (
-            any(saved.get(k) != v for k, v in meta.items() if k != "classId")
-            or (saved.get("classId", meta["classId"]) != meta["classId"])
-            or any(path != d for path in d.parent.glob("*") if path.is_dir())
-        ):
-            raise ValueError("目录已属于其他课程、班级或课次，请指定独立的 --root。")
-        write(root / "course.json", {**saved, **meta})
+        bind_collection(root, meta, single_key=key)
         print("只测试以下课次", item["date"], item["time"], flush=True)
         if not course_path(d, "blocks.json").exists():
             for msg in capture(client, item, d, "small", stream_audio=args.stream_audio):
