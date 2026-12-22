@@ -264,17 +264,25 @@ def capture(client, item, d, model, *, stream_audio=False):
                 warning.append("字幕时间异常，改用本地转写")
         screen = by_num(1)
         video = None
+        pending_screen = course_path(d, "screen.pending")
+        if pending_screen.exists() and not stream_audio and not (d / "restricted").exists():
+            if not screen or not screen_allowed:
+                raise MediaDenied("上次未完成的屏幕流仍不可用，已保留音频。")
         if screen and not stream_audio and screen_allowed and not (d / "restricted").exists():
             try:
                 download(screen["url"], source)
                 video = source
             except (MediaDenied, httpx.TransportError):
+                pending_screen.touch()
                 raise
             except (httpx.HTTPError, ValueError):
+                if pending_screen.exists():
+                    raise
                 warning.append("未取得屏幕流")
         if not pdf.exists() and not video and not (d / "markers.json").exists():
             warning.append("无课件")
         prepare(d, video=video, model=model)
+        pending_screen.unlink(missing_ok=True)
     return warning
 
 

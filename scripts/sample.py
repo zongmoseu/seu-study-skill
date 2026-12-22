@@ -27,8 +27,11 @@ def pick(items, desc):
             "有 AI 内容标记，字幕以接口为准" if x.get("hasAiContent") else "",
         )
     choice = input("输入" + desc + "序号，回车选择第一个，输入 q 退出 ").strip() or "1"
-    if not choice.isdigit() or not 1 <= int(choice) <= len(items):
-        raise ValueError("已取消选择")
+    if choice.casefold() == "q":
+        print("已取消选择")
+        raise SystemExit(0)
+    if not choice.isdecimal() or not 1 <= int(choice) <= len(items):
+        raise ValueError("请选择列表中的有效序号")
     return items[int(choice) - 1]
 
 
@@ -149,9 +152,17 @@ def single_lesson(course, teacher, args):
                 print(msg)
     build(root)
     blocks = read(d / "blocks.json")
-    print("已定位片段数", sum(x.get("page") is not None for x in blocks), "/", len(blocks))
+    print(
+        "共",
+        len(blocks),
+        "个片段，含课件或画面图片",
+        sum(bool(x.get("image")) for x in blocks),
+        "段",
+    )
     if any(x.get("referenceOnly") for x in blocks):
         print("平台目录仅用于时间定位，未包含课件图像。")
+    if (d / "restricted").exists():
+        print("平台未授权课件导出。")
     print("本地保存完成。单节原始资料包位于")
     print(package(root, d))
 

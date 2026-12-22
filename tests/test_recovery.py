@@ -1,7 +1,9 @@
 """Offline regressions for interrupted collections and earlier local output."""
 
+import contextlib
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -27,6 +29,35 @@ from test_study import DEMO, LESSON, FakeCampus
 
 
 class LegacyNotes(unittest.TestCase):
+    def test_verified_cues_and_legacy_fallback(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "课程"
+            shutil.copytree(DEMO, root)
+            block = study.blocks(root)[0]
+            row = block["rows"][0]
+            quote = row["text"]
+            t = (row["start"] + row["end"]) / 2
+            self.assertEqual(media.quote_time(block, quote), row["start"])
+            answer = study.collect(root)[0]["analysis"]
+            answer["exam"] = [dict(kind="重点", quote=quote, cueTime=t)]
+            study.save_note(root, block, answer)
+            ref = dict(id=block["id"], quote=quote, cueTime=t)
+            media.write(
+                root / "questions.json", [dict(question="问题", answer="答案", sources=[ref])]
+            )
+            study.build(root)
+            for name in ("考试原话.md", "复习问答.md", "overview.html"):
+                self.assertIn(f"audio.m4a#t={t}", (root / name).read_text("utf-8"))
+            for bad in (True, -1, "1", row["end"], float("nan")):
+                answer["exam"][0]["cueTime"] = bad
+                with self.assertRaisesRegex(ValueError, "秒数"):
+                    study.save_note(root, block, answer)
+
+    def test_cancel_is_success(self):
+        with patch("builtins.input", return_value="q"), self.assertRaises(SystemExit) as result:
+            sample.pick([{}, {}], "课次")
+        self.assertEqual(result.exception.code, 0)
+
     def test_reference_only_extra_needs_review_without_rewriting_note(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp) / "课程"
@@ -50,6 +81,10 @@ class LegacyNotes(unittest.TestCase):
             study.pack(root)
             self.assertEqual(len(study.matches(root, detail)), 1)
             review = (root / "待核对.md").read_text("utf-8")
+            self.assertIn("不代表已取得课件", (root / "逐页讲义.md").read_text("utf-8"))
+            self.assertIn("未核实课件页码", (root / "独立阅读版.html").read_text("utf-8"))
+            self.assertIn("缺少课件对照", (root / "口头补充.md").read_text("utf-8"))
+            self.assertIn("仅时间定位 1", (root / "overview.html").read_text("utf-8"))
             self.assertIn(detail, review)
             self.assertIn("原有疑问", review)
             self.assertNotIn(detail, (root / "口头补充.md").read_text("utf-8"))
@@ -175,6 +210,85 @@ class Collection(unittest.TestCase):
             self.assertTrue((target / "blocks.json").is_file())
             self.assertFalse(media.read(self.log))
             self.assertEqual(requests, ["audio", "screen", "screen"])
+
+    def test_http_screen_denial_and_missing_view_do_not_finish(self):
+        # Simulate the HTTP responses below the download layer.
+        self.args.date = "2025-09-01"
+        audio = {"viewNum": 5, "url": "https://media.seu.edu.cn/a"}
+        screen = {"viewNum": 1, "url": "https://media.seu.edu.cn/s"}
+        views = [audio, screen]
+        self.client.play = lambda cid: {"courseVodViewList": views}
+        audio_bytes = (LESSON / "audio.m4a").read_bytes()
+        responses = [
+            httpx.Response(code, content=audio_bytes if code == 200 else b"")
+            for code in (200, 401, 403, 200)
+        ]
+        with (
+            patch.object(
+                httpx, "stream", side_effect=[contextlib.nullcontext(r) for r in responses]
+            ) as get,
+            patch.object(media, "timeline", return_value=[[0, 1], [15, 2]]),
+        ):
+            for step in range(3):
+                if step == 2:
+                    views.remove(screen)
+                campus.fetch(self.args, self.root)
+                [(key, reason)] = media.read(self.log)
+                self.assertEqual(reason, "MediaDenied")
+                lesson = self.root / "lessons" / key
+                self.assertTrue((lesson / "audio.m4a").exists())
+                self.assertFalse((lesson / "blocks.json").exists())
+                self.assertFalse(list(lesson.glob("*.mp4")))
+                self.args.retry = True
+            views.append(screen)
+            campus.fetch(self.args, self.root)
+            self.assertEqual(media.read(self.log), [])
+            self.assertTrue((lesson / "blocks.json").exists())
+            self.assertFalse((lesson / "screen.pending").exists())
+            self.assertEqual(
+                [c.args[1] for c in get.call_args_list], [audio["url"]] + [screen["url"]] * 3
+            )
+
+    def test_process_exit_and_retry(self):
+        # Kill only the dedicated synthetic child, without running its finally blocks.
+        program = """
+import os, sys
+from pathlib import Path
+from unittest.mock import patch
+sys.path.insert(0, "tests")
+from types import SimpleNamespace
+from test_study import campus, media, FakeCampus, CourseService
+root = Path(sys.argv[1])
+def capture(client,item,d,model):
+    if item['courseId']==2:
+        os._exit(31)
+    media.write(d/'blocks.json', ['done'])
+    return []
+args=SimpleNamespace(login=False,course='示例',teacher='王老师',term='current',class_id=None,
+                     date=None,list=False,retry=False,model='unused')
+with patch.object(Path,'home',return_value=root.parent), patch.object(CourseService,'_http',return_value=FakeCampus()), patch.object(campus,'capture',side_effect=capture):
+    campus.fetch(args,root)
+"""
+        result = subprocess.run(
+            [sys.executable, "-X", "utf8", "-c", program, str(self.root)],
+            cwd=BASE,
+            capture_output=True,
+            timeout=30,
+        )
+        self.assertEqual(result.returncode, 31, result.stderr)
+        [(key, reason)] = media.read(self.log)
+        self.assertEqual(reason, "NotStarted")
+        self.args.retry = True
+        with patch.object(
+            campus,
+            "download",
+            side_effect=lambda url, path: shutil.copyfile(LESSON / "audio.m4a", path),
+        ) as get:
+            campus.fetch(self.args, self.root)
+            campus.fetch(self.args, self.root)
+            get.assert_called_once()
+        self.assertTrue((self.root / "lessons" / key / "blocks.json").exists())
+        self.assertEqual(media.read(self.log), [])
 
     def check_interruption(self, error):
         lessons = [

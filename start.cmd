@@ -5,6 +5,13 @@ set "PYTHONUTF8=1"
 set "PYTHONIOENCODING=utf-8"
 set "PYTHONHOME="
 set "PYTHONPATH="
+if exist ".sample-venv\Scripts\python.exe" (
+  ".sample-venv\Scripts\python.exe" -c "import sys;sys.exit(sys.version_info[:2] not in [(3,11),(3,12)] or sys.maxsize < 2**32)" >nul 2>&1
+  if not errorlevel 1 (
+    ".sample-venv\Scripts\python.exe" start.py %*
+    goto done
+  )
+)
 for %%V in (3.12 3.11) do (
   py -%%V -c "import sys;sys.exit(sys.maxsize < 2**32)" >nul 2>&1
   if not errorlevel 1 (

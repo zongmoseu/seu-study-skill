@@ -88,6 +88,26 @@ class Network(unittest.TestCase):
             read.assert_called_once()
             self.assertNotIn("private", connection.error_hint(exc))
 
+    def test_tunnel_tls_eof_is_not_a_certificate_error(self):
+        err = httpx.ConnectError("private")
+        err.__cause__ = ssl.SSLEOFError()
+        with (
+            patch.object(connection, "windows_route", return_value="running"),
+            patch("connection.time.sleep"),
+        ):
+            self.assertIn("aTrust", connection.error_hint(err))
+            self.assertNotIn("证书", connection.error_hint(err))
+            self.assertNotIn("private", connection.error_hint(err))
+            read = Mock(side_effect=[err, 123])
+            self.assertEqual(connection.retry_read(read), 123)
+            self.assertEqual(read.call_count, 2)
+        with patch.object(
+            httpx, "Client", side_effect=httpx.ConnectError("UNEXPECTED_EOF_WHILE_READING")
+        ):
+            self.assertEqual(
+                connection.http_check("https://example.invalid", False), "TLS 连接提前中断"
+            )
+
     def test_bad_cert_is_never_retried(self):
         error = httpx.ConnectError("private")
         error.__cause__ = ssl.SSLCertVerificationError()
@@ -286,6 +306,19 @@ class Files(unittest.TestCase):
                 media.audio(LESSON / "audio.m4a", Path(tmp))
             self.assertFalse(list(Path(tmp).iterdir()))
 
+    @unittest.skipUnless(os.name == "nt", "Windows file-sharing semantics")
+    def test_windows_real_file_lock(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "课堂 手记.json"
+            media.write(path, ["上次完成"])
+            with path.open("rb") as handle, self.assertRaises(PermissionError):
+                self.assertTrue(handle.read())
+                media.write(path, ["中途失败"])
+            self.assertEqual(media.read(path), ["上次完成"])
+            self.assertEqual(list(path.parent.iterdir()), [path])
+            media.write(path, ["重试成功"])
+            self.assertEqual(media.read(path), ["重试成功"])
+
     def test_utf8_bom(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "字幕.json"
@@ -298,6 +331,33 @@ class Files(unittest.TestCase):
             with self.assertRaises(ValueError):
                 media.course_path(Path.cwd(), name)
         self.assertNotEqual(media.folder_name("长" * 90, "甲"), media.folder_name("长" * 90, "乙"))
+
+    @unittest.skipUnless(os.name == "nt", "Windows CMD")
+    def test_cmd_uses_existing_environment_without_launcher(self):
+        import venv
+
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp) / "复用 环境"
+            folder.mkdir()
+            venv.create(folder / ".sample-venv", with_pip=False)
+            for file in ("start.cmd", "start.py"):
+                shutil.copy(BASE / file, folder / file)
+            shutil.copytree(BASE / "scripts", folder / "scripts")
+            env = dict(
+                os.environ,
+                PATH=str(Path(os.environ["SystemRoot"]) / "System32"),
+                LocalAppData=tmp,
+                ProgramFiles=tmp,
+            )
+            result = subprocess.run(
+                ["cmd.exe", "/d", "/c", "start.cmd", "--help"],
+                cwd=folder,
+                capture_output=True,
+                timeout=30,
+                check=True,
+                env=env,
+            )
+            self.assertIn("云课堂", result.stdout.decode("utf-8"))
 
     @unittest.skipUnless(os.name == "nt", "Windows CMD")
     def test_cmd_help_in_chinese_directory(self):

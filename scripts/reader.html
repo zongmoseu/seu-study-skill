@@ -29,6 +29,7 @@ const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,x=>
 const lessons=[...new Set(all.map(x=>x.lesson))], tabs=['逐页讲义','口头补充','自学教材','例题册','考试原话','AI 考点预测','待核对'];
 $('h1').textContent=meta.course;document.title=meta.course+' ｜ 课堂手记';
 $('#info').textContent=[meta.teacher,meta.term,lessons.length+' 个课次',all.filter(x=>x.analysis).length+' / '+all.length+' 段已整理'].join('　·　');
+if(all.some(b=>b.referenceOnly))$('#info').textContent+='　·　平台画面编号仅用于时间定位，未核实课件页码';
 const label=l=>l.replace(/^(\d{4}-\d{2}-\d{2})-(\d{2})(\d{2})-\d+$/,'$1 $2:$3');
 for(const l of lessons)$('#lesson').add(new Option(label(l),l));
 if(lessons.length>1){
@@ -69,16 +70,16 @@ function card(b){
  const diagrams=gallery(figs);
  const img=(b.image?picture(b.image):'')+diagrams;
  const columns=(left,right)=>left?'<div class="grid"><section>'+left+'</section><section>'+right+'</section></div>':right;
- const quote=q=>'<blockquote>'+play(b,b.rows.find(r=>r.text.includes(q))?.start??b.start)+esc(q)+'</blockquote>';
- const text=fields({'老师讲解整理':a.note,'AI 通俗解释':a.plain})+(a.exam||[]).map(x=>'<h3>课堂强调 · '+esc(x.kind)+'</h3>'+quote(x.quote)).join('');
+ const quote=(q,cue)=>'<blockquote>'+play(b,cue??b.rows.find(r=>r.text.includes(q))?.start??b.start)+esc(q)+'</blockquote>';
+ const text=fields({'老师讲解整理':a.note,'AI 通俗解释':a.plain})+(a.exam||[]).map(x=>'<h3>课堂强调 · '+esc(x.kind)+'</h3>'+quote(x.quote,x.cueTime)).join('');
  const content=[
  columns(img+(b.slide?'<details><summary>课件文字</summary><p>'+esc(b.slide)+'</p></details>':''),(text||'<p>尚待整理，请先查看转写。</p>')+details),
- (a.extra||[]).map(e=>'<p>'+esc(e.detail)+'</p>'+quote(e.quote)).join(''),
+ (a.extra||[]).map(e=>'<p>'+esc(e.detail)+'</p>'+quote(e.quote,e.cueTime)).join(''),
  a.chapter?columns(diagrams,fields(a.chapter)):'',
  (a.examples||[]).map(({figureFiles,...e})=>columns(figureFiles?gallery(figs.filter(f=>figureFiles.includes(f.file))):img,fields(e))).join('<hr>'),
- (a.exam||[]).map(e=>'<h3>'+esc(e.kind)+'</h3>'+quote(e.quote)).join(''),
+ (a.exam||[]).map(e=>'<h3>'+esc(e.kind)+'</h3>'+quote(e.quote,e.cueTime)).join(''),
  (a.predictions||[]).map(x=>'<div class="tag">AI 推测，非教师原话</div><p>'+esc(x)+'</p>').join(''),
- (!b.analysis?'<p>未整理</p>':'')+(a.review||[]).map(x=>'<p>'+esc(x)+'</p>').join('')+b.candidates.map(quote).join('')
+ (!b.analysis?'<p>未整理</p>':'')+(a.review||[]).map(x=>'<p>'+esc(x)+'</p>').join('')+b.candidates.map(q=>quote(q)).join('')
  ][mode];
  if(!content)return '';
  return '<article id="'+esc(b.id)+'"><div class="bar"><small>'+esc(b.where)+'</small><div>'+play(b,b.start)+' <a href="'+asset(l+'audio.m4a')+'" download="录音.m4a" >录音</a> '+(b.page&&!b.keyframe&&!b.referenceOnly&&!b.pageLabel?'<a target="_blank" href="'+asset(l+'slides.pdf')+'#page='+b.page+'">课件 PDF</a>':'')+'</div></div><h2>'+esc(a.title||'课堂片段')+'</h2>'+content+(mode?details:'')+'</article>';
@@ -97,7 +98,10 @@ function show(){
    let c=card(b);if(!c)continue;
    {let p=headings[b.id];if(p)html+='<h2>'+esc(p.title)+'</h2><p>'+esc(p.intro)+'</p>';html+=c}
  }
- $('#cards').innerHTML=html||'<article>当前没有相符的已整理内容。</article>';
+ const noSlides=mode===1&&!q&&all.some(b=>b.referenceOnly&&(!l||b.lesson===l));
+ $('#cards').innerHTML=html||(noSlides
+   ?'<article>仅有时间标记的片段缺少课件对照，无法判定课件外补充。可在逐页讲义与待核对中回听。</article>'
+   :'<article>当前没有相符的已整理内容。</article>');
  $('#count').textContent=n+' 个片段'+(mode===4?'　·　引自课堂转写，重要结论请回听核对':mode===6?'　·　关键词命中不能直接视为考试范围':'');
  $('#more').hidden=n<=limit;
 }

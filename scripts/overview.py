@@ -5,7 +5,7 @@ from html import escape
 from pathlib import Path
 from urllib.parse import quote
 
-from media import clock, course_path, read
+from media import clock, course_path, quote_time, read
 
 
 def outline_for(root, index):
@@ -55,10 +55,7 @@ def questions_for(root, index):
             text = src.get("quote") if b else None
             if not isinstance(text, str) or not text.strip():
                 raise ValueError("问答的片段或引文无效")
-            row = next((r for r in b["rows"] if text in r["text"]), None)
-            if row is None:
-                raise ValueError("找不到问答对应的逐字引文 " + b["id"])
-            sources.append((b, row["start"], text))
+            sources.append((b, quote_time(b, text, src.get("cueTime")), text))
         result.append((item["question"], item["answer"], sources))
     return result
 
@@ -86,6 +83,7 @@ def render(root, title, index, outline, unordered):
         ("待整理", total - len(answers)),
         ("待编排", unordered),
         ("页码待核或推测", uncertain),
+        ("仅时间定位", sum(bool(b.get("referenceOnly")) for b in index.values())),
         ("关键词候选", candidates),
         ("手动标记", reviews),
     ]

@@ -11,7 +11,17 @@ import tempfile
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from media import atomic_output, clock, course_path, grams, prepare, read, subtitles, write
+from media import (
+    atomic_output,
+    clock,
+    course_path,
+    grams,
+    prepare,
+    quote_time,
+    read,
+    subtitles,
+    write,
+)
 from overview import outline_for
 from overview import render as render_overview
 
@@ -160,8 +170,7 @@ def validate(b, answer, *, stored=False):
     ):
         raise ValueError("未可靠对齐的页面不能判定课件外补充")
     for e in answer["extra"] + answer["exam"]:
-        if not e["quote"].strip() or not any(e["quote"] in x["text"] for x in b["rows"]):
-            raise ValueError("找不到对应的逐字引文 " + b["id"])
+        quote_time(b, e["quote"], e.get("cueTime"))
 
     # Earlier versions accepted extras for time markers. Keep the verified quotes
     # available for review without rewriting the original note.
@@ -330,8 +339,8 @@ def lines(obj):
     return "\n\n".join(f"**{k}**　{v}" for k, v in obj.items() if v)
 
 
-def quote_line(b, q):
-    start = next(r["start"] for r in b["rows"] if q in r["text"])
+def quote_line(b, q, cue=None):
+    start = quote_time(b, q, cue)
     return f"[{clock(start)}](lessons/{b['lesson']}/audio.m4a#t={start})　“{q}”"
 
 
@@ -354,6 +363,12 @@ def build(root):
             "待核对",
         ]
     }
+    if any(b.get("referenceOnly") for b in data):
+        books["逐页讲义"].append("平台画面编号只标记回放时间，不代表已取得课件或核实页码。")
+        books["口头补充"].append(
+            "只有平台时间标记的片段缺少课件对照，不能判定哪些讲解超出课件。"
+            "请结合[逐页讲义](逐页讲义.md)与[待核对](待核对.md)回听。"
+        )
     exam_rows = []
     index = {b["id"]: b for b in data}
     syllabus, unordered = outline_for(root, index)
@@ -429,13 +444,15 @@ def build(root):
         if b["id"] not in used:
             chapter(b)
         for e in a["extra"]:
-            books["口头补充"].append(label + e["detail"] + "\n\n" + quote_line(b, e["quote"]))
+            books["口头补充"].append(
+                label + e["detail"] + "\n\n" + quote_line(b, e["quote"], e.get("cueTime"))
+            )
         for e in a["examples"]:
             problem_img = figures(b, e["figureFiles"]) if "figureFiles" in e else img
             body = {k: v for k, v in e.items() if k != "figureFiles"}
             books["例题册"].append(label + problem_img + "\n\n" + lines(body))
         for e in a["exam"]:
-            cells = [a["title"], e["kind"], quote_line(b, e["quote"]), src]
+            cells = [a["title"], e["kind"], quote_line(b, e["quote"], e.get("cueTime")), src]
             exam_rows.append(
                 "| " + " | ".join(x.replace("|", r"\|").replace("\n", " ") for x in cells) + " |"
             )

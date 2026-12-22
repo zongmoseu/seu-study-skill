@@ -95,6 +95,18 @@ def clock(t):
     return f"{m:02}:{s:02}"
 
 
+def quote_time(block, quote, cue=None):
+    """An optional verified seek must lie in a row containing this exact quote."""
+    rows = [r for r in block["rows"] if quote in r["text"]]
+    if not quote.strip() or not rows:
+        raise ValueError("找不到对应的逐字引文 " + block["id"])
+    if cue is None:
+        return rows[0]["start"]
+    if type(cue) not in (int, float) or not any(r["start"] <= cue < r["end"] for r in rows):
+        raise ValueError("回听秒数须在对应引文的字幕范围内 " + block["id"])
+    return cue
+
+
 def seconds(t):
     n = 0
     for d in str(t).replace(",", ".").split(":"):

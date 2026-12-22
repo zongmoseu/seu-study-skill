@@ -27,17 +27,24 @@ def cause(error, cls):
     return False
 
 
+def tls_problem(error):
+    # A tunnel that is not up yet can close TLS early without presenting a certificate.
+    if cause(error, ssl.SSLCertVerificationError) or "CERTIFICATE_VERIFY_FAILED" in str(error):
+        return "TLS 证书校验失败"
+    if cause(error, ssl.SSLEOFError) or "UNEXPECTED_EOF_WHILE_READING" in str(error):
+        return "TLS 连接提前中断"
+    if cause(error, ssl.SSLError):
+        return "TLS 连接失败"
+    return None
+
+
 def retry_read(action, *args):
     """Only for idempotent reads. Never repeat a browser login or a permission denial."""
     for attempt in range(3):
         try:
             return action(*args)
         except TRANSIENT as error:
-            if (
-                attempt == 2
-                or cause(error, ssl.SSLError)
-                or "CERTIFICATE_VERIFY_FAILED" in str(error)
-            ):
+            if attempt == 2 or tls_problem(error) == "TLS 证书校验失败":
                 raise
             print("连接暂时中断，正在重试读取…", flush=True)
             time.sleep(2**attempt)
@@ -91,8 +98,11 @@ def guidance(route, ok):
 
 def error_hint(error):
     name = type(error).__name__
-    if cause(error, ssl.SSLError) or "CERTIFICATE_VERIFY_FAILED" in str(error):
+    problem = tls_problem(error)
+    if problem == "TLS 证书校验失败":
         return "TLS 证书校验失败，请检查系统时间、证书链和代理，保持证书校验开启。"
+    if problem:
+        return problem + "，请检查代理及校园网络。 " + guidance(windows_route(), False)
     if name == "MediaDenied":
         return "媒体访问被拒绝或链接失效，请重新查询回放并核对授权。"
     if name == "CampusAuthError":
@@ -123,9 +133,7 @@ def http_check(url, trust_env, *, proxy=None):
                 return "通过"
             return f"非预期响应 HTTP {response.status_code}"
     except (httpx.HTTPError, ValueError, OSError, ImportError) as error:
-        if cause(error, ssl.SSLError) or "CERTIFICATE_VERIFY_FAILED" in str(error):
-            return "TLS 证书失败"
-        return type(error).__name__
+        return tls_problem(error) or type(error).__name__
 
 
 def browser_check(url, *, proxy=None):
@@ -150,7 +158,11 @@ def browser_check(url, *, proxy=None):
             finally:
                 browser.close()
     except Error as error:
-        return "浏览器证书失败" if "ERR_CERT" in str(error) else "启动或访问失败"
+        if "ERR_CERT" in str(error):
+            return "浏览器证书失败"
+        if "ERR_" in str(error):
+            return "浏览器网络访问失败"
+        return "启动或访问失败"
 
 
 def diagnose(config=None):
@@ -188,7 +200,7 @@ def diagnose(config=None):
         )
     try:
         socket.getaddrinfo(PORTAL, 443, type=socket.SOCK_STREAM)
-        print("系统 DNS 正常")
+        print("系统 DNS 已返回地址")
     except OSError:
         print("系统 DNS 解析失败")
     direct = http_check(UI_URL, False)

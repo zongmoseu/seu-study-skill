@@ -129,7 +129,7 @@ python3 -m venv .venv
 
 1. 查看课程目录中的 `prompt.txt`、`schema.json` 和 `index.json`。按 [SKILL.md](SKILL.md) 整理每个片段。单段可使用 `analyze --id 片段编号 --answer 答案.json`，答案为 schema 对应对象。
 2. 批量时将每份草稿放入 `drafts/片段编号.json`，内容格式与[示例笔记](示例课程/notes/第01讲-001.json)一致。`source` 使用当前索引中的片段标记，`answer` 保存整理内容。`analyze --drafts` 在整批内容校验通过后写入 `notes/`。导入后移走已处理草稿，避免覆盖后续人工修订。
-3. 补充[章节大纲](示例课程/syllabus.json)和[问答依据](示例课程/questions.json)，再执行 `build`。核验只确认引文出现在同一条转写内，无法证明识别准确、说话者身份或结论正确。重要信息仍需回听。
+3. 补充[章节大纲](示例课程/syllabus.json)和[问答依据](示例课程/questions.json)，再执行 `build`。核验只确认引文出现在同一条转写内，无法证明识别准确、说话者身份或结论正确。重要信息仍需回听。若一条字幕过长，可在回听核实后给对应引文或问答来源增加 `cueTime` 秒数。未指定时从该条字幕开头播放。
 
 ~~~bash
 .venv/bin/python scripts/study.py --root data/demo analyze --drafts
