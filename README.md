@@ -6,6 +6,19 @@
 
 **[下载离线演示](https://github.com/zongmoseu/seu-study-skill/releases/latest/download/seu-study-demo.html)**　·　[给 Codex 的操作指南](SKILL.md)　·　[单节测试](单节测试说明.md)　·　[本地验收](LOCAL_TEST.md)
 
+## Windows 快速开始
+
+安装 64 位 Python 3.12 或 3.11 和 Git，解压项目到可写目录。校内直接使用，校外先连接[学校官方 aTrust](https://vpn.seu.edu.cn)。双击 `start.cmd`，输入课程和教师，按提示在学校网页完成认证并选择一节课。启动器会选择兼容的 Python、创建环境并安装依赖，无需手动激活。详情见 [Windows 安装与排障](WINDOWS.md)。
+
+在 PowerShell 或 CMD 中可先检查网络，再查询当前学期。诊断不读取学校登录态。结果只说明入口连通性，课程、字幕、媒体与 PDF 权限分别以接口返回为准。
+
+~~~powershell
+.\start.cmd --doctor
+.\start.cmd "课程全名" "教师姓名" --list
+~~~
+
+连接中断时重跑原命令。普通下载会尝试续传具有强 ETag 且支持分段的回放。用 `--root "课程目录"` 可把单节或整学期资料放到独立短路径，首次获取会记录目录用途。单节目录只允许续传同一课次，学期目录即使只有一节也须单独使用。
+
 ## 直接从东大云课堂获取课程
 
 准备 Python 3.11 或 3.12、Git 和能访问学校平台的网络。克隆仓库后运行以下命令，将课程和教师换成平台上的全名。Windows 可用 `py -3.12` 代替 `python3`。
@@ -28,7 +41,7 @@ python3 start.py "课程全名" "教师姓名" --list
 
 **磁盘空间较少时**　可加 `--stream-audio`。该模式通过分段请求读取支持 HTTP Range 的授权 MP4，只保存提取的音频、可用字幕和允许导出的 PDF，跳过录屏匹配。它节省临时磁盘空间，仍可能传输完整视频数据。转写模型需要另备空间。
 
-**macOS 多网卡连接**　如果已接入校园网而云课堂连接失败，可在命令末尾加 `--campus-interface en0`。用 `networksetup -listallhardwareports` 核实 Wi-Fi 网卡名。该参数仅为本次命令中的学校 HTTPS 请求指定网卡和该网卡的 DNS，不修改系统网络设置。默认使用系统网络。
+**macOS 多网卡连接**　如果已接入校园网而云课堂连接失败，可在命令末尾加 `--campus-interface en0`。用 `networksetup -listallhardwareports` 核实 Wi-Fi 网卡名。该参数仅为本次命令中的学校 HTTPS 请求指定网卡和该网卡的 DNS，不修改系统网络设置。默认使用系统网络。可用 `python3 start.py --doctor --campus-interface en0` 依次检查指定网卡的 DNS、Python 和浏览器连接。
 
 ## 离线演示
 
@@ -104,15 +117,19 @@ python3 -m venv .venv
 .venv/bin/python scripts/study.py --root data/my-term fetch "课程全名" "教师姓名" --login --list
 ~~~
 
-确认学期、教学班和权限后，去掉 `--list` 获取已发布的全部课次。登录有效时可省略 `--login`。`--date YYYY-MM-DD` 只取指定日期，`--term` 指定学期，`--class-id` 区分同名教学班。重新运行会跳过已完成课次，`--retry` 仅重试 `failures.json` 中记录的失败课次。中途退出后请普通重跑，以便包含尚未开始的课次。
+确认学期、教学班和权限后，去掉 `--list` 获取已发布的全部课次。登录有效时可省略 `--login`。`--date YYYY-MM-DD` 只取指定日期，`--term` 指定学期，`--class-id` 区分同名教学班。重新运行会跳过已完成课次。
+
+学期下载开始前会先把待获取课次记入 `failures.json`。断网或认证失效时命令以非零状态退出。恢复后用 `fetch --retry` 重试清单中的课次，包括尚未开始的 `NotStarted`。如需包含新发布的课次，或接续旧版中断的任务，请重跑原命令并省略 `--retry`。若屏幕流返回 401 或 403，课次会标记为 `MediaDenied`。确认授权后重跑可复用已有音频。
 
 校园功能依赖学校网络、本人账号权限和平台接口。没有可用字幕时会用 faster-whisper 在本机转写，首次需下载模型，可用 `--model` 指向本地模型目录。转写可能误识别公式、数字和否定词。平台未授权导出课件时，工具只使用可获取的时间定位，不会复刻受限课件。可补充本人获准使用的独立资料。
 
 ## 保存整理结果
 
+旧笔记中仅凭平台时间标记判定的口头补充会在重建时列入《待核对》，仍可检索，原笔记文件保持不变。新增口头补充需有可靠课件对照。
+
 1. 查看课程目录中的 `prompt.txt`、`schema.json` 和 `index.json`。按 [SKILL.md](SKILL.md) 整理每个片段。单段可使用 `analyze --id 片段编号 --answer 答案.json`，答案为 schema 对应对象。
 2. 批量时将每份草稿放入 `drafts/片段编号.json`，内容格式与[示例笔记](示例课程/notes/第01讲-001.json)一致。`source` 使用当前索引中的片段标记，`answer` 保存整理内容。`analyze --drafts` 在整批内容校验通过后写入 `notes/`。导入后移走已处理草稿，避免覆盖后续人工修订。
-3. 补充[章节大纲](示例课程/syllabus.json)和[问答依据](示例课程/questions.json)，再执行 `build`。核验只确认引文出现在同一条转写内，无法证明识别准确、说话者身份或结论正确。重要信息仍需回听。
+3. 补充[章节大纲](示例课程/syllabus.json)和[问答依据](示例课程/questions.json)，再执行 `build`。核验只确认引文出现在同一条转写内，无法证明识别准确、说话者身份或结论正确。重要信息仍需回听。若一条字幕过长，可在回听核实后给对应引文或问答来源增加 `cueTime` 秒数。未指定时从该条字幕开头播放。
 
 ~~~bash
 .venv/bin/python scripts/study.py --root data/demo analyze --drafts

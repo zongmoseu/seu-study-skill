@@ -56,3 +56,6 @@ drafts/
 *cookie*.json
 *storage_state*.json
 *storage-state*.json
+
+*.part.json
+.seudaily/

@@ -105,7 +105,7 @@ class StudyTest(unittest.TestCase):
         ans["exam"][0]["quote"] = "绝对不会考这章"
         with self.assertRaises(ValueError):
             study.validate(b, ans)
-        self.assertNotIn("可能要求判断", (DEMO / "考试原话.md").read_text())
+        self.assertNotIn("可能要求判断", (DEMO / "考试原话.md").read_text("utf-8"))
 
     def test_export_and_outline(self):
         shutil.copytree(DEMO, self.root, dirs_exist_ok=True)
@@ -118,10 +118,10 @@ class StudyTest(unittest.TestCase):
         with patch.object(study, "request_json", side_effect=answers + [{"chapters": chapters}]):
             study.analyze(self.root, opts)
         study.build(self.root)
-        book = (self.root / "自学教材.md").read_text()
+        book = (self.root / "自学教材.md").read_text("utf-8")
         self.assertLess(book.index("输出长度"), book.index("平均的作用"))
-        self.assertIn("AI 变式", (self.root / "例题册.md").read_text())
-        self.assertIn("温度计", (self.root / "口头补充.md").read_text())
+        self.assertIn("AI 变式", (self.root / "例题册.md").read_text("utf-8"))
+        self.assertIn("温度计", (self.root / "口头补充.md").read_text("utf-8"))
 
     def test_timed_figures(self):
         shutil.copytree(DEMO, self.root, dirs_exist_ok=True)
@@ -140,7 +140,7 @@ class StudyTest(unittest.TestCase):
         )
         study.save_note(self.root, b, ans)
         study.build(self.root)
-        self.assertIn("audio.m4a#t=0)　*参考图*", (self.root / "逐页讲义.md").read_text())
+        self.assertIn("audio.m4a#t=0)　*参考图*", (self.root / "逐页讲义.md").read_text("utf-8"))
         b.update(pageLabel="教材第 1 章第 3 页")
         self.assertIn(b["pageLabel"], study.origin(b))
 
@@ -160,7 +160,7 @@ class StudyTest(unittest.TestCase):
             shutil.copy(d / b["image"], d / fig["file"])
         study.save_note(self.root, b, ans)
         study.build(self.root)
-        result = (self.root / "例题册.md").read_text()
+        result = (self.root / "例题册.md").read_text("utf-8")
         self.assertIn("two.jpg", result)
         self.assertNotIn("one.jpg", result)
         self.assertNotIn("figureFiles", result)
@@ -169,7 +169,7 @@ class StudyTest(unittest.TestCase):
         self.assertEqual(media.official([{"res": "甲", "bg": 1234, "ed": 2000}])[0]["start"], 1.234)
         self.assertFalse(media.official([{"res": "无时间"}]))
         file = self.root / "input.srt"
-        file.write_text("1\n00:01:04,200 --> 00:01:07,500\n测试\n")
+        file.write_text("1\n00:01:04,200 --> 00:01:07,500\n测试\n", "utf-8")
         self.assertEqual(media.subtitles(file)[0]["start"], 64.2)
 
     def test_missing_and_backtrack(self):

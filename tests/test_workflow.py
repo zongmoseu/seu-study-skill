@@ -141,7 +141,19 @@ class Workflow(unittest.TestCase):
         try:
             image.symlink_to(LESSON / "p001.jpg")
         except OSError:
-            self.skipTest("Symlinks not enabled")
+            if sys.platform != "win32":
+                self.skipTest("Symlinks not enabled")
+            # A standard Windows account can create directory junctions without elevation.
+            # Only point to our private copy of the synthetic lesson.
+            lesson = image.parent
+            lesson.rename(self.root / "original")
+            subprocess.run(
+                ["cmd.exe", "/d", "/c", "mklink", "/J", lesson.name, r"..\original"],
+                cwd=lesson.parent,
+                capture_output=True,
+                check=True,
+            )
+            self.assertTrue((lesson / "blocks.json").is_file())
         with self.assertRaises(ValueError):
             study.blocks(self.root)
 

@@ -11,7 +11,17 @@ import tempfile
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from media import clock, course_path, grams, prepare, read, subtitles, write
+from media import (
+    atomic_output,
+    clock,
+    course_path,
+    grams,
+    prepare,
+    quote_time,
+    read,
+    subtitles,
+    write,
+)
 from overview import outline_for
 from overview import render as render_overview
 
@@ -121,7 +131,7 @@ def blocks(root):
     return out
 
 
-def validate(b, answer):
+def validate(b, answer, *, stored=False):
     def check(schema, obj):
         if not isinstance(obj, type(schema)):
             raise ValueError("分析字段类型错误")
@@ -155,11 +165,22 @@ def validate(b, answer):
             raise ValueError("例题引用了未登记的配图")
     if not answer["title"].strip():
         raise ValueError("缺少标题")
-    if answer["extra"] and (not b["page"] or "推测" in b["method"]):
+    if answer["extra"] and (
+        not b["page"] or "推测" in b["method"] or (b.get("referenceOnly") and not stored)
+    ):
         raise ValueError("未可靠对齐的页面不能判定课件外补充")
     for e in answer["extra"] + answer["exam"]:
-        if not e["quote"].strip() or not any(e["quote"] in x["text"] for x in b["rows"]):
-            raise ValueError("找不到对应的逐字引文 " + b["id"])
+        quote_time(b, e["quote"], e.get("cueTime"))
+
+    # Earlier versions accepted extras for time markers. Keep the verified quotes
+    # available for review without rewriting the original note.
+    if stored and b.get("referenceOnly") and answer["extra"]:
+        issues = [
+            f"旧版口头补充仅有时间定位，需对照课件核实。原话“{e['quote']}”　{e['detail']}"
+            for e in answer["extra"]
+        ]
+        return {**answer, "extra": [], "review": [*answer.get("review", []), *issues]}
+    return answer
 
 
 def checked_note(root, b, ans):
@@ -301,7 +322,7 @@ def collect(root):
         note = read(course_path(root, "notes", b["id"] + ".json"), {})
         ans = note.get("answer") if note.get("source") == h else None
         if ans:
-            validate(b, ans)
+            ans = validate(b, ans, stored=True)
         candidates = [
             row["text"]
             for row in b["rows"]
@@ -318,8 +339,8 @@ def lines(obj):
     return "\n\n".join(f"**{k}**　{v}" for k, v in obj.items() if v)
 
 
-def quote_line(b, q):
-    start = next(r["start"] for r in b["rows"] if q in r["text"])
+def quote_line(b, q, cue=None):
+    start = quote_time(b, q, cue)
     return f"[{clock(start)}](lessons/{b['lesson']}/audio.m4a#t={start})　“{q}”"
 
 
@@ -342,6 +363,12 @@ def build(root):
             "待核对",
         ]
     }
+    if any(b.get("referenceOnly") for b in data):
+        books["逐页讲义"].append("平台画面编号只标记回放时间，不代表已取得课件或核实页码。")
+        books["口头补充"].append(
+            "只有平台时间标记的片段缺少课件对照，不能判定哪些讲解超出课件。"
+            "请结合[逐页讲义](逐页讲义.md)与[待核对](待核对.md)回听。"
+        )
     exam_rows = []
     index = {b["id"]: b for b in data}
     syllabus, unordered = outline_for(root, index)
@@ -417,13 +444,15 @@ def build(root):
         if b["id"] not in used:
             chapter(b)
         for e in a["extra"]:
-            books["口头补充"].append(label + e["detail"] + "\n\n" + quote_line(b, e["quote"]))
+            books["口头补充"].append(
+                label + e["detail"] + "\n\n" + quote_line(b, e["quote"], e.get("cueTime"))
+            )
         for e in a["examples"]:
             problem_img = figures(b, e["figureFiles"]) if "figureFiles" in e else img
             body = {k: v for k, v in e.items() if k != "figureFiles"}
             books["例题册"].append(label + problem_img + "\n\n" + lines(body))
         for e in a["exam"]:
-            cells = [a["title"], e["kind"], quote_line(b, e["quote"]), src]
+            cells = [a["title"], e["kind"], quote_line(b, e["quote"], e.get("cueTime")), src]
             exam_rows.append(
                 "| " + " | ".join(x.replace("|", r"\|").replace("\n", " ") for x in cells) + " |"
             )
@@ -500,6 +529,8 @@ def ingest(root, a):
     saved = read(course_path(root, "course.json"), meta)
     if any(saved.get(k) != v for k, v in meta.items()):
         raise ValueError("请选择独立的课程目录")
+    if saved.get("collectionMode") == "single" or course_path(root, "单节课堂资料.zip").exists():
+        raise ValueError("单节目录不能追加其他课次，请指定独立的 --root")
     if not re.fullmatch(r"[\w-]+", a.lesson):
         raise ValueError("课次编号只使用文字、数字、下划线或短横线")
     target = course_path(root, "lessons", a.lesson)
@@ -546,9 +577,7 @@ def pack(root):
     if not marker:
         raise ValueError("请先用当前版本重新构建阅读器")
     dest = course_path(root, "独立阅读版.html")
-    with tempfile.NamedTemporaryFile(dir=root, delete=False) as temp:
-        path = Path(temp.name)
-    try:
+    with atomic_output(dest) as path:
         with path.open("wb") as output:
             output.write(before.encode("utf-8") + b"const bundled={")
             for i, file in enumerate(sorted(files)):
@@ -564,9 +593,6 @@ def pack(root):
                         output.write(base64.b64encode(chunk))
                 output.write(b'"')
             output.write(b"};" + after.encode("utf-8"))
-        path.replace(dest)
-    finally:
-        path.unlink(missing_ok=True)
     print(dest)
 
 
@@ -645,11 +671,20 @@ def main():
 
 
 if __name__ == "__main__":
+    from media import utf8_console
+
+    utf8_console()
     try:
         main()
     except Exception as e:  # noqa: BLE001 - sanitize the final CLI error
         # Never print signed media URLs, remote response bodies or credentials.
+        if "fetch" in sys.argv and "connection" in sys.modules:
+            from connection import error_hint
+
+            if hint := error_hint(e):
+                sys.exit(hint)
         hints = {
+            "PermissionError": "请关闭占用文件的程序，并确认课程目录可写。",
             "CampusAuthError": "校园登录未完成，请在有校园访问权限的终端用 --login 登录，必要时完成学校验证。",
             "ConnectError": "无法连接云课堂，请检查校园网。macOS 多网卡时可指定 --campus-interface en0。",
             "ProxyError": "校园网连接失败，请核对网卡、校园 DNS 与学校服务状态。",

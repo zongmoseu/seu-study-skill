@@ -20,6 +20,23 @@ python3 -m venv .venv
 - 将独立阅读版单独移到空目录，断网后在宽屏和窄屏上打开。测试检索、选课次、七个视图、课件图片、问答回跳和两节课的音频切换。`tests/browser_smoke.py` 自动做这些检查。
 - 参照 README 的 ingest 命令导入第一讲。已知翻页点为 15.02 秒，带 `--timing` 时应分为两段。重新导入时使用新的目录或课次编号。未经 AI 或人整理的课程应显示未整理。
 
+## Windows 回归
+
+在 PowerShell 或 CMD 中执行。首次诊断会准备环境且访问学校公开入口。断网测试时可直接使用准备好的虚拟环境运行以下其余命令。
+
+~~~powershell
+.\start.cmd --doctor
+.\.sample-venv\Scripts\python.exe -m pip check
+.\.sample-venv\Scripts\python.exe -X utf8 -m unittest discover -s tests -v
+.\.sample-venv\Scripts\python.exe -X utf8=0 -m unittest discover -s tests -v
+.\.sample-venv\Scripts\python.exe -X utf8 tests\browser_smoke.py --channel msedge
+~~~
+
+- 在中文与空格路径下试双击及两个终端入口，检查 `--help` 不安装环境，带参数时不会因 pause 挂住脚本。多版本并存时检查 `.sample-venv\Scripts\python.exe --version`。
+- 仅有平台翻页标记时，逐页讲义、口头补充、总览和阅读器都应注明定位局限。检查未授权课件不会生成 PDF 链接或截帧。
+- 模拟测试包括服务状态、DNS 故障、证书错误、会话过期、断线、分段校验、文件占用和目录联接。真实测试另记操作系统、是否校外、浏览器与 HTTP 各自结果。未经允许不要主动断开 VPN 复现故障。
+- 真实采集前使用 `--list`，记录可用课次数及选择理由。记录课件导出是否获准。不要把诊断通过写成课程获取成功，也不要把 Windows 上模拟的 macOS 路由测试写成真机验收。
+
 ## 真实单节验收
 
 1. 确认该课程允许访问、保存和处理。运行 `python3 start.py`，在学校认证页面让用户本人登录。确认平台当前学期、课程全名和教师，多个教学班无法区分时让用户选择。优先选择一节音轨、字幕和课件齐全的课。
