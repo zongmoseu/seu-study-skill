@@ -328,6 +328,55 @@ class ExamOutputs(unittest.TestCase):
             self.assertIn("未通过核对", self.cli(site=True))
             self.assertEqual(self.review.read_bytes(), old)
 
+    def test_solution_sketch_is_optional_local_and_separate_from_evidence(self):
+        try:
+            from PIL import Image
+        except ImportError:
+            self.skipTest("未安装可选插图依赖")
+        self.guide()
+        folder = self.root / "解题配图"
+        folder.mkdir()
+        image = folder / "solution-01.png"
+        Image.new("RGB", (100, 20), "navy").save(image)
+        sketch = {"file": image.name, "alt": "两项求和 < 10"}
+        write(self.plan, [dict(self.card, solutionFigure=sketch)])
+        html = self.cli(site=True)
+        self.assertNotIn("两项求和", html)
+        orig = self.review.read_text("utf-8")
+        question, answer = orig.split("<summary>对照课件与解法</summary>")
+        self.assertNotIn("data:image/png", question)
+        self.assertIn("两项求和 &lt; 10", answer)
+        self.assertIn('class="worked"', answer.split("</details>")[0])
+        self.assertNotIn(image.name, orig)
+        for bad in (
+            None,
+            {},
+            dict(sketch, file="../test.png"),
+            dict(sketch, alt=""),
+            dict(sketch, file="missing.png"),
+        ):
+            write(self.plan, [dict(self.card, solutionFigure=bad)])
+            self.assertIn("未通过核对", self.cli(site=True))
+            self.assertEqual(self.review.read_text("utf-8"), orig)
+        self.paper.unlink()
+        self.assertIn("缺少", self.cli(site=True))
+
+    def test_solution_sketch_symlink_is_ignored(self):
+        self.guide()
+        outside = self.root / "手稿.png"
+        outside.write_bytes(b"not a picture")
+        folder = self.root / "解题配图"
+        folder.mkdir()
+        try:
+            (folder / "solution.png").symlink_to(outside)
+        except OSError:
+            self.skipTest("系统不支持无权限创建符号链接")
+        from exam_figures import worked_figure
+
+        card = dict(self.card, solutionFigure=dict(file="solution.png", alt="A"))
+        with self.assertRaisesRegex(ValueError, "符号链接"):
+            worked_figure(self.root, card)
+
     def test_synthetic_course_end_to_end(self):
         shutil.rmtree(self.root)
         for folder in ("lessons", "notes"):

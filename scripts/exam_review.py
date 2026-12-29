@@ -4,7 +4,7 @@ import re
 from html import escape as esc
 
 from exam_clues import normalize
-from exam_figures import figures
+from exam_figures import figures, worked_figure
 from media import course_path, read
 
 KEYS = ("topic", "slide", "paper", "method", "pitfall", "exercise", "solution")
@@ -173,6 +173,7 @@ def render(root, slides, papers, events, play, quotes_file):
         for key, desc in [("concept", "要点"), ("method", "解题步骤"), ("pitfall", "易错处")]:
             if card.get(key):
                 item += f'<p class="source"><b>{desc}</b>　{esc(card[key])}</p>'
+        item += worked_figure(root, card)
         item += "</details>"
         if guided:
             item += (

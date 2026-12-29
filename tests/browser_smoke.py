@@ -1,6 +1,7 @@
 """Opt-in end-to-end test. Run after building the synthetic example."""
 
 import argparse
+import json
 import shutil
 import subprocess
 import sys
@@ -94,12 +95,24 @@ def check_exam_outputs(page, root):
     page.get_by_text("打开考点复习文档", exact=True).click()
     page.locator("article").first.wait_for()
     assert page.locator("article").count() == 3
+    sketch = page.locator(".worked img")
+    if sketch.count():
+        page.get_by_text("对照课件与解法", exact=True).first.click()
+        sketch.focus()
+        page.keyboard.press("Enter")
+        page.locator("dialog[open]").wait_for()
+        assert page.locator("#canvas img").get_attribute("src") == sketch.get_attribute("src")
+        page.locator("#zoom").click()
+        assert page.locator("#canvas.large").count() == 1
+        page.keyboard.press("Escape")
+        page.locator("dialog").wait_for(state="hidden")
     page.get_by_text("核对自测答案", exact=True).first.click()
     answer = page.get_by_text("末项为 4×1/4", exact=False)
     assert answer.is_visible()
     page.get_by_text("闭卷自测", exact=True).click()
     assert not answer.is_visible()
     assert not page.locator("article [data-seek]").first.is_visible()
+    assert not page.locator(".worked img:visible").count()
     assert page.get_by_text("把第二个序列改成", exact=False).is_visible()
     page.locator("#search").fill("卷积核")
     assert page.locator("article:visible").count() == 1
@@ -126,10 +139,23 @@ def run(channel):
         fixtures = DEMO / "考点演示"
         shutil.copyfile(fixtures / "模拟核对.json", course / "考点核对.json")
         shutil.copyfile(fixtures / "模拟编排.json", course / "复习编排.json")
+        try:
+            from PIL import Image
+        except ImportError:
+            flags = ["-S"]
+        else:
+            flags = []
+            figures = course / "解题配图"
+            figures.mkdir()
+            Image.new("RGB", (620, 160), "teal").save(figures / "test.png")
+            config = course / "复习编排.json"
+            cards = json.loads(config.read_text("utf-8"))
+            cards[0]["solutionFigure"] = {"file": "test.png", "alt": "自编题示意"}
+            config.write_text(json.dumps(cards, ensure_ascii=False), "utf-8")
         subprocess.run(
             [
                 sys.executable,
-                "-S",
+                *flags,
                 str(DEMO.parent / "scripts/study.py"),
                 "--root",
                 str(course),

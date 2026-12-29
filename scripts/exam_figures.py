@@ -1,10 +1,12 @@
-"""Opt-in figures only from a verified slide page or the matched exam document."""
+"""Keep original material separate from the learner’s own solution sketches."""
 
 import base64
 import io
 import re
 from html import escape
 from zipfile import BadZipFile, ZipFile
+
+from media import course_path
 
 MAX_BYTES = 12 * 1024 * 1024
 
@@ -36,9 +38,54 @@ def _slide(passage):
             page.close()
 
 
-def _pictures(passage, names):
+def _raster(data, label):
     from PIL import Image
 
+    if len(data) > MAX_BYTES:
+        raise ValueError("图片过大")
+    try:
+        picture = Image.open(io.BytesIO(data), formats=["PNG", "JPEG"])
+    except Image.DecompressionBombError as exc:
+        raise ValueError("请先拆分大图") from exc
+    with picture as image:
+        if image.width * image.height > 20_000_000:
+            raise ValueError("请先拆分大图")
+        image.thumbnail((1700, 1300))
+        buf = io.BytesIO()
+        # Re-encode pixels without copying camera data, comments or input metadata.
+        pixels = image.convert("RGBA")
+        pixels.info.clear()
+        pixels.save(buf, "PNG")
+        return _image(buf.getvalue(), label)
+
+
+def worked_figure(root, card):
+    """An optional original explanatory diagram. Never displayed beside the question."""
+    if "solutionFigure" not in card:
+        return ""
+    obj = card["solutionFigure"]
+    if not isinstance(obj, dict):
+        raise ValueError("请核对解题配图")
+    name, alt = obj.get("file"), obj.get("alt")
+    if (
+        not isinstance(name, str)
+        or not re.fullmatch(r"[\w-]+\.(?:png|jpe?g)", name, re.IGNORECASE)
+        or not isinstance(alt, str)
+        or not alt.strip()
+    ):
+        raise ValueError("请提供解题配图文件名和图意")
+    path = course_path(root, "解题配图", name)
+    if not path.is_file() or path.stat().st_size > MAX_BYTES:
+        raise ValueError("请检查解题配图")
+    try:
+        with path.open("rb") as stream:
+            picture = _raster(stream.read(MAX_BYTES + 1), "自绘解题图 · " + alt)
+    except (ImportError, OSError, RuntimeError, SyntaxError) as exc:
+        raise ValueError("无法读取解题配图") from exc
+    return f'<figure class="worked"><figcaption>自绘解题图</figcaption>{picture}</figure>'
+
+
+def _pictures(passage, names):
     if passage.path.suffix.lower() != ".docx":
         raise ValueError("题图需来自当前试题的 Word 文件")
     if any(not isinstance(name, str) for name in names) or len(set(names)) != len(names):
@@ -53,17 +100,7 @@ def _pictures(passage, names):
             member = doc.getinfo("word/media/" + name)
             if member.file_size > MAX_BYTES:
                 raise ValueError("试题插图过大")
-            try:
-                picture = Image.open(io.BytesIO(doc.read(member)), formats=["PNG", "JPEG"])
-            except Image.DecompressionBombError as exc:
-                raise ValueError("请先拆分大图") from exc
-            with picture as image:
-                if image.width * image.height > 20_000_000:
-                    raise ValueError("请先拆分大图")
-                image.thumbnail((1500, 1200))
-                buf = io.BytesIO()
-                image.convert("RGBA").save(buf, "PNG")
-                result.append(_image(buf.getvalue(), passage.location + " · " + name))
+            result.append(_raster(doc.read(member), passage.location + " · " + name))
     return "".join(result)
 
 
