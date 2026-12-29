@@ -47,7 +47,9 @@ class ExamClues(unittest.TestCase):
         shutil.rmtree(self.root)
         shutil.copytree(BASE / "示例课程", self.root)
         previous = {
-            p: p.read_bytes() for p in self.root.rglob("*") if p.is_file() and p.stem != "考点线索"
+            p: p.read_bytes()
+            for p in self.root.rglob("*")
+            if p.is_file() and p.stem not in {"考点线索", "考试原话与录音定位", "考点复习文档"}
         }
         result = self.run_cli()
         self.assertNotIn("长度公式".encode(), result.stdout)

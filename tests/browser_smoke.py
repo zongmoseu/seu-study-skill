@@ -81,6 +81,40 @@ def check_exam_clues(page, root):
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
 
+def check_exam_outputs(page, root):
+    page.goto((root / "考试原话与录音定位.html").as_uri())
+    page.locator("#search").fill("不考证明")
+    assert page.locator("article:visible").count() == 1
+    page.locator("article:visible [data-seek]").click()
+    page.wait_for_function(
+        "()=>{let a=document.querySelector('audio');return a.currentTime>=26.86 && !a.paused && a.readyState>=2}"
+    )
+    page.locator("#close").click()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.get_by_text("打开考点复习文档", exact=True).click()
+    page.locator("article").first.wait_for()
+    assert page.locator("article").count() == 3
+    page.get_by_text("核对自测答案", exact=True).first.click()
+    answer = page.get_by_text("末项为 4×1/4", exact=False)
+    assert answer.is_visible()
+    page.get_by_text("闭卷自测", exact=True).click()
+    assert not answer.is_visible()
+    assert not page.locator("article [data-seek]").first.is_visible()
+    assert page.get_by_text("把第二个序列改成", exact=False).is_visible()
+    page.locator("#search").fill("卷积核")
+    assert page.locator("article:visible").count() == 1
+    assert page.locator(".contents a:visible").count() == 0
+    page.locator("#search").fill("")
+    page.get_by_text("显示课堂提示和解法", exact=True).click()
+    assert not answer.is_visible()
+    page.locator("#search").fill("卷积核")
+    assert page.locator(".contents a:visible").count() == 1
+    page.locator("#search").fill("")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.get_by_text("课堂依据", exact=True).first.click()
+    assert "别漏掉最后一项" in page.locator("article:target").inner_text()
+
+
 def run(channel):
     with tempfile.TemporaryDirectory() as tmp, sync_playwright() as playwright:
         # There are deliberately no adjacent media files beside the standalone copy.
@@ -88,6 +122,10 @@ def run(channel):
         shutil.copyfile(DEMO / "独立阅读版.html", single)
         course = Path(tmp).resolve() / "local"
         shutil.copytree(DEMO / "lessons", course / "lessons")
+        shutil.copytree(DEMO / "notes", course / "notes")
+        fixtures = DEMO / "考点演示"
+        shutil.copyfile(fixtures / "模拟核对.json", course / "考点核对.json")
+        shutil.copyfile(fixtures / "模拟编排.json", course / "复习编排.json")
         subprocess.run(
             [
                 sys.executable,
@@ -96,6 +134,10 @@ def run(channel):
                 "--root",
                 str(course),
                 "exam-clues",
+                "--slides",
+                str(fixtures / "模拟课件.md"),
+                "--papers",
+                str(fixtures / "模拟试题.md"),
             ],
             check=True,
         )
@@ -122,10 +164,11 @@ def run(channel):
                 check_reader(page, DEMO / "index.html", packed=False)
                 check_reader(page, single, packed=True)
                 check_exam_clues(page, course)
+                check_exam_outputs(page, course)
                 assert not errors, errors
                 page.close()
                 print(
-                    f"通过 {width}px · 总览、搜索、七个视图、配图、问答、跨讲回听、考点线索、离线单文件"
+                    f"通过 {width}px · 总览、搜索、七个视图、配图、问答、跨讲回听、考点线索、原话与复习文档、离线单文件"
                 )
         finally:
             browser.close()

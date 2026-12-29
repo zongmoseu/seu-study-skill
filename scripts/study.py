@@ -636,7 +636,10 @@ def main():
     mode.add_argument("--endpoint")
     q.add_argument("--id")
     q.add_argument("--limit", type=int)
-    q = sub.add_parser("exam-clues", help="只检索本班录音转写，生成本地考点回听清单")
+    q = sub.add_parser("exam-clues", help="整理考试原话与回听位置，有自备课件和真题时再编复习文档")
+    q.add_argument("--quotes-only", action="store_true", help="仅整理考试原话，不访问课件与真题")
+    q.add_argument("--slides", type=Path, action="append", help="用户提供的课件文件或目录，可重复")
+    q.add_argument("--papers", type=Path, action="append", help="用户提供的真题文件或目录，可重复")
     q.add_argument("--term", action="append", default=[], help="补充短语，可多次指定")
     q.add_argument("--only-terms", action="store_true", help="只搜自选短语")
     q.add_argument("--context", type=int, default=30, help="命中前后的秒数，默认 30，最大 300")
@@ -657,8 +660,10 @@ def main():
         prepare(d, video=a.screen, model=a.model)
     if a.cmd == "exam-clues":
         from exam_clues import report
+        from exam_outputs import deliver
 
-        return report(root, a.term, a.only_terms, a.context)
+        data, transcripts = report(root, a.term, a.only_terms, a.context)
+        return deliver(root, data, transcripts, a, collect)
     if a.cmd == "search":
         return search(root, a.query, a.limit, a.fuzzy)
     if a.cmd == "fetch":

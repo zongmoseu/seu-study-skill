@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; media-src 'self' file:; base-uri 'none'; form-action 'none'">
+<title>$title</title>
+<style>
+*{box-sizing:border-box}
+:root{--deep:#123d40;--teal:#00695d;--line:#d4e0dd;--quiet:#526965;--warm:#944318}
+body{background:#f4f6f3;color:#153635;font:16px/1.72 system-ui,"Microsoft YaHei",sans-serif;margin:0;overflow-wrap:anywhere}
+header{padding:30px max(5%,(100% - 900px)/2);color:white;background:var(--deep)}
+main{width:min(900px,90%);margin:24px auto 155px}
+h1,h2,h3,p,blockquote{margin:0}
+h1{font-size:clamp(1.55rem,4vw,2.15rem);letter-spacing:.02em}
+header p,header small{color:#c6e6df}
+h2{font-size:1.28rem;margin-top:26px}
+h3{font-size:1.12rem;color:var(--teal)}
+p+p,div+p,summary+p{margin-top:7px}
+article,.panel{background:white;padding:19px 21px;border:1px solid var(--line);border-radius:12px;margin:12px 0;scroll-margin-top:1em}
+article:target{outline:2px solid var(--teal)}
+.meta,.place,small{font-size:.9rem;color:var(--quiet)}
+.place{margin:10px 0 5px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.row h3{margin-right:auto}
+.tag{background:#e6f2ed;border-radius:5px;padding:2px 8px;font-size:.87rem;color:var(--teal)}
+.pending .tag,.warn{color:var(--warm);background:#fff2df}
+.warn{padding:8px 14px;border-left:3px solid #ce743a;margin:12px 0}
+section{margin:12px 0}
+article img{display:block;width:auto;max-width:100%;min-width:min(310px,100%);max-height:540px;margin:12px auto;object-fit:contain;height:auto}
+.contents{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(245px,100%),1fr));gap:5px 15px;font-size:.9rem;margin:12px 0}
+.contents a{font-weight:500;line-height:1.48;text-decoration:none;padding:3px 0;border-bottom:1px solid var(--line)}.contents a:hover{text-decoration:underline}
+
+blockquote{background:#f1f7f5;border-left:3px solid #58a28e;margin:10px 0;padding:10px 14px;white-space:pre-wrap}
+.source{white-space:pre-wrap;line-height:1.66}
+a,summary{color:var(--teal);text-underline-offset:3px;font-weight:600}
+button,input{font:inherit;min-width:0;border-radius:6px;border:1px solid #abc8c0;background:white;color:var(--teal);padding:6px 10px}
+button,summary{cursor:pointer}
+button{font-weight:600;font-size:.9rem}
+button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #ed952d}
+button:hover,button[aria-current]{background:var(--teal);color:white}
+input{flex:1;min-width:min(220px,100%)}
+nav{display:flex;gap:15px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+details{margin-top:10px}
+details>summary{padding:3px 0}
+footer{position:fixed;bottom:0;width:100%;background:white;border-top:1px solid var(--line);justify-content:center;padding:10px;box-shadow:0 -3px 14px #1739390a}
+audio{width:min(410px,100%);height:40px}
+#now{font-size:.86rem;max-width:95%}
+[hidden],.quiz .guided .evidence,.quiz .guided details,.quiz .guide-help,.quiz .panel,.quiz .contents,body:not(.quiz) .quiz-label{display:none!important}
+#quiz[aria-pressed="true"]{background:var(--teal);color:white}
+.quiz .guided article{padding-bottom:18px}
+.quiz-label{color:var(--teal);font-weight:600}
+@media(max-width:600px){header{padding:16px 4%}main{width:94%}article,.panel{padding:13px}.row{gap:6px}h3{font-size:1.04rem}}
+@page{size:A4;margin:15mm}
+@media print{
+ body{background:white;color:#173736;font-size:10.5pt}
+ main{width:100%;margin:0}header{background:white;color:var(--deep);padding:0;border-bottom:2px solid var(--deep)}
+ header p,header small{color:var(--quiet)}
+ footer.row,nav,button:not([data-seek]),.screen{display:none}
+ button[data-seek]{display:block;padding:0;color:var(--quiet);border:0;font-size:9pt;text-align:left}
+ article img{max-height:62mm;break-inside:avoid}
+ article,.panel{break-inside:avoid;padding:10px;border-radius:0}
+ h2,h3,summary,.place{break-after:avoid}
+ a{text-decoration:none;color:inherit}
+ .contents{grid-template-columns:repeat(2,1fr);font-size:9.8pt}
+ .contents a{padding:4px 0}
+ .guided article{break-before:page}
+ article[id^="practice-"]{padding:0;border:none;font-size:10pt;line-height:1.41}
+ article[id^="practice-"] .source{line-height:1.45}
+ article[id^="practice-"] h3{font-size:13pt;border-bottom:1px solid var(--teal);padding-bottom:4px}
+ article[id^="practice-"] .place,article[id^="practice-"] .meta{font-size:9pt;margin:5px 0}
+ article[id^="practice-"] blockquote{margin:4px 0;padding:4px 9px}
+ article[id^="practice-"] p+p,article[id^="practice-"] div+p,article[id^="practice-"] details{margin-top:5px}
+ article[id^="practice-"] img{max-height:45mm;margin:5px auto;min-width:0}
+ article[id^="practice-"] details img{max-height:60mm}
+ article[id^="practice-"]:has(>img) details img{max-height:41mm}
+ article[id^="practice-"]:has(>img+img)>img{display:inline-block;max-width:48%;vertical-align:middle}
+ article[id^="practice-"] summary{display:block}
+ .quiz .guided article{break-before:auto;margin:14px 0 9px;padding-bottom:0}
+ .quiz .guided h3{font-size:11pt}
+ .more{display:none}
+ .quote-full{display:none}
+}
+</style>
+<header><small>课堂手记　/　$section</small><h1>$title</h1><p>$course</p></header>
+<main>
+<nav><input id="search" type="search" aria-label="筛选条目" placeholder="搜课次、关键词或题目"><span id="count" class="meta" aria-live="polite"></span><button id="print">打印 / 存为 PDF</button></nav>
+$body
+</main>
+<footer class="row" hidden><span id="now" role="status"></span><audio controls preload="none"></audio><button id="close">关闭</button></footer>
+<script>
+"use strict";
+const el=s=>document.querySelector(s),audio=el("audio"),bar=el("footer");
+const cards=Array.from(document.querySelectorAll("article"));
+const groups=Array.from(document.querySelectorAll("section"));
+const norm=s=>s.normalize("NFKC").toLowerCase().replace(/\s+/g,"");
+function filter(){
+  const q=norm(el("#search").value);
+  let total=0;
+  for(const c of cards){
+    c.hidden=!norm(c.textContent+" "+(c.dataset.terms||"")).includes(q);
+    if(!c.hidden)total++;
+  }
+  for(const link of document.querySelectorAll(".contents a")){
+    const c=document.getElementById(link.hash.slice(1));
+    link.hidden=!c||c.hidden;
+  }
+  for(const g of groups)g.hidden=!g.querySelector("article:not([hidden])");
+  el("#count").textContent=total+" / "+cards.length+" 条";
+}
+el("#search").oninput=filter;filter();
+function revealTarget(){
+  const target=document.querySelector("article:target");
+  if(!target)return;
+  if(target.hidden){el("#search").value="";filter()}
+  target.scrollIntoView({block:"start"});
+}
+window.addEventListener("hashchange",revealTarget);
+window.addEventListener("pageshow",revealTarget);
+function stop(){
+  audio.pause();bar.hidden=true;
+  document.querySelectorAll("[aria-current]").forEach(b=>b.removeAttribute("aria-current"));
+}
+for(const b of document.querySelectorAll("[data-seek]"))b.onclick=()=>{
+  stop();b.setAttribute("aria-current","true");
+  bar.hidden=false;
+  el("#now").textContent=b.dataset.when;
+  const path="lessons/"+encodeURIComponent(b.dataset.lesson)+"/audio.m4a";
+  if(audio.getAttribute("src")!==path)audio.src=path;
+  audio.currentTime=Number(b.dataset.seek);
+  audio.play().catch(err=>{
+    if(err.name!=="AbortError")el("#now").textContent="请检查本地录音与浏览器播放权限。";
+  });
+};
+el("#close").onclick=stop;
+const quiz=el("#quiz");
+if(quiz)quiz.onclick=()=>{
+  stop();
+  const on=document.body.classList.toggle("quiz");
+  quiz.setAttribute("aria-pressed", String(on));
+  quiz.textContent=on?"显示课堂提示和解法":"闭卷自测";
+  if(on)for(const d of document.querySelectorAll(".guided details"))d.open=false;
+};
+el("#print").onclick=()=>window.print();
+let closed=[];
+window.onbeforeprint=()=>{closed=Array.from(document.querySelectorAll("details:not([open])"));closed.forEach(d=>d.open=true)};
+window.onafterprint=()=>closed.forEach(d=>d.open=false);
+</script>
+</html>

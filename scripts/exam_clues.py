@@ -10,8 +10,8 @@ from media import atomic_output, course_path, official, read, write
 
 # These are listening prompts, not intent or importance classifiers.
 GROUPS = {
-    "考试与范围": "考试 期末 期中 考核 考查 考察内容 考卷 试卷 出题 命题 考点 考题 复习范围 考纲 开卷 闭卷",
-    "否定与限定": "不考 不会考 不用考 不必考 不要考 不需要考 不出题 不会出 免考 不要求 不需要背 不用背 不用记 不用掌握 不要求推导 了解即可 了解就行 只要求 只考",
+    "考试与范围": "考试 期末 期中 考核 考查 考察内容 考卷 试卷 出题 命题 考点 考题 复习范围 复习大纲 复习提纲 考纲 开卷 闭卷",
+    "否定与限定": "不考 不会考 不用考 不必考 不要考 不需要考 不出题 不会出 免考 不要求 不做要求 不作要求 一般了解 不需要背 不用背 不用记 不用掌握 不要求推导 了解即可 了解就行 只要求 只考",
     "题型与分值": "大题 小题 判断题 填空 选择题 简答题 画图题 作图题 计算题 证明题 综合题 最后一问 分值 占几分 给几分 扣几分 多少分 占比",
     "要求与提醒": "必考 要考 会考 考不考 经常考 一定要会 要会算 要会用 要会画 要会写 要会做 要掌握 必须掌握 重点 难点 容易错",
     "往届与变式": "往年 历年 去年考 考过 真题 原题 换个条件 换个数字 改个数字 改改数字 变个形式 串起来 举一反三",
@@ -20,6 +20,7 @@ GROUPS = {
 FAILURES = {
     "NotStarted": "尚未获取",
     "ReplayUnavailable": "回放暂不可用",
+    "NoTeachingSpeech": "本地录音未检出授课语音",
     "MediaDenied": "媒体访问受限",
 }
 
@@ -165,7 +166,7 @@ def matches(rows, words, context):
         }
 
 
-def scan(root, terms=(), only=False, context=30):
+def scan(root, terms=(), only=False, context=30, *, transcripts=None):
     if not 0 <= context <= 300:
         raise ValueError("--context 需要 0 到 300 之间的整数秒")
     words = vocabulary(terms, only)
@@ -192,6 +193,8 @@ def scan(root, terms=(), only=False, context=30):
         if not playable:
             issues.append("缺本地录音")
         rows, source = transcript(folder, issues)
+        if transcripts is not None:
+            transcripts[key] = rows
         lessons.append(
             {
                 "lesson": key,
@@ -206,7 +209,8 @@ def scan(root, terms=(), only=False, context=30):
 
 
 def report(root, terms=(), only=False, context=30):
-    data = scan(root, terms, only, context)
+    transcripts = {}
+    data = scan(root, terms, only, context, transcripts=transcripts)
     target = course_path(root, "考点线索.html")
     raw = course_path(root, "考点线索.json")
     template = Path(__file__).with_suffix(".html").read_text("utf-8")
@@ -220,4 +224,4 @@ def report(root, terms=(), only=False, context=30):
     count = sum(bool(x["lines"]) for x in lessons)
     hits = sum(len(x["hits"]) for x in lessons)
     print(f"本地课次与失败记录共 {len(lessons)} 节，可检索 {count} 节，待核线索 {hits} 处。")
-    print("请在课程目录打开 考点线索.html 回听。考点线索.json 供本地复核。")
+    return data, transcripts
