@@ -2,6 +2,8 @@
 
 import argparse
 import shutil
+import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
@@ -57,11 +59,46 @@ def check_reader(page, filename, *, packed):
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
 
+def check_exam_clues(page, root):
+    page.goto((root / "考点线索.html").as_uri())
+    assert page.locator("article").count() == 3
+    page.locator("#q").fill("不考")
+    assert page.locator("article").count() == 1
+    assert "大家要会用" in page.locator("article .focus").inner_text()
+    page.get_by_text("听命中行", exact=True).click()
+    page.wait_for_function(
+        "()=>{let a=document.querySelector('audio');return a.currentTime>=26.86 && !a.paused && a.readyState>=2}"
+    )
+    page.get_by_text("从前文听", exact=True).click()
+    page.wait_for_function("document.querySelector('audio').currentTime < 3")
+    page.locator("#close").click()
+    page.locator("#q").fill("")
+    page.select_option("#lesson", label="第01讲 (1)")
+    page.get_by_text("听命中行", exact=True).click()
+    page.wait_for_function(
+        "()=>{let a=document.querySelector('audio');return decodeURIComponent(a.src).includes('第01讲') && a.currentTime>=27.6 && !a.paused && a.readyState>=2}"
+    )
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+
 def run(channel):
     with tempfile.TemporaryDirectory() as tmp, sync_playwright() as playwright:
         # There are deliberately no adjacent media files beside the standalone copy.
         single = Path(tmp).resolve() / "demo.html"
         shutil.copyfile(DEMO / "独立阅读版.html", single)
+        course = Path(tmp).resolve() / "local"
+        shutil.copytree(DEMO / "lessons", course / "lessons")
+        subprocess.run(
+            [
+                sys.executable,
+                "-S",
+                str(DEMO.parent / "scripts/study.py"),
+                "--root",
+                str(course),
+                "exam-clues",
+            ],
+            check=True,
+        )
         browser = playwright.chromium.launch(channel=channel, headless=True, args=["--mute-audio"])
         try:
             for width in (1280, 375):
@@ -84,9 +121,12 @@ def run(channel):
                 page.locator("article[aria-current]").wait_for()
                 check_reader(page, DEMO / "index.html", packed=False)
                 check_reader(page, single, packed=True)
+                check_exam_clues(page, course)
                 assert not errors, errors
                 page.close()
-                print(f"通过 {width}px · 总览、搜索、七个视图、配图、问答、跨讲回听、离线单文件")
+                print(
+                    f"通过 {width}px · 总览、搜索、七个视图、配图、问答、跨讲回听、考点线索、离线单文件"
+                )
         finally:
             browser.close()
 

@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; media-src 'self' file:; base-uri 'none'; form-action 'none'">
+<title>课堂手记 · 考点线索</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#193939;background:#f5f6f2;font:16px/1.7 system-ui,"Microsoft YaHei",sans-serif;overflow-wrap:anywhere}
+header{background:#123e40;color:white;padding:28px max(5%,(100% - 920px)/2)}
+main{width:min(920px,90%);margin:20px auto 160px}
+h1,h2,p{margin:0}h1{font-size:1.85rem;margin:4px 0}h2{font-size:1.04rem}
+small,header p{color:#bee3d9}
+article,details{background:white;border:1px solid #d4e1db;padding:18px;margin:12px 0;border-radius:10px}
+section,footer,article>div{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+section{margin:14px 0}input[type=search],select,button{border:1px solid #b8cdc6;border-radius:6px;padding:8px 12px;background:white;color:inherit;font:inherit;min-width:0;max-width:100%}
+input[type=search]{flex:1;min-width:min(215px,100%)}summary,button{cursor:pointer}
+button{color:#09685e;font-size:.88rem;padding:5px 10px;line-height:1.35}
+button:hover,button.active{background:#0a685d;color:white}
+.meta,details p,time{font-size:.88rem;color:#526c68}
+details p{padding-top:6px}h2{color:#0a645d;margin-right:auto}strong{color:#935026}
+.row{display:grid;grid-template-columns:max-content 1fr;gap:12px;margin:4px 0;padding:5px 10px;border-left:3px solid transparent}
+.row.focus{background:#fff3dc;color:#502f11;border-color:#bf7930}
+time,.row button{font-variant-numeric:tabular-nums}.row button{align-self:start;padding:2px 4px}.meta{margin:5px 0}
+footer{position:fixed;bottom:0;width:100%;background:white;border-top:1px solid #ccd9d6;justify-content:center;padding:10px;box-shadow:0 -3px 14px #1739390a}
+footer[hidden],button[hidden]{display:none}audio{width:min(410px,100%);height:40px}
+#now{font-size:.86rem;max-width:94%}
+@media(max-width:600px){main{width:94%}article{padding:12px}.row{display:block}.row time{display:block}select{flex:1 0 42%}header{padding:18px 4%}}
+</style>
+<header><small>课堂手记　/　东大云课堂录音转写</small>
+<h1>考点线索</h1><p id="coverage"></p></header>
+<main>
+<p>先核对发言人和考核场景，再听清“这个”指什么、哪里有转折。<strong>高亮是检索命中，所有线索均待核实。</strong>点击行首时间可回听。</p>
+<p id="mode" class="meta"></p>
+<details><summary>查看本地课次和资料缺口</summary><div id="sources"></div></details>
+<section>
+<input id="q" type="search" aria-label="搜索转写和前后文" placeholder="在命中行中再查">
+<label class="meta"><input type="checkbox" id="context"> 同时查前后文</label>
+<select id="group" aria-label="按提示类型筛选"><option value="">全部类型</option></select>
+<select id="lesson" aria-label="按课次筛选"><option value="">全部课次</option></select>
+</section>
+<p id="count" aria-live="polite"></p>
+<div id="cards"></div><button id="more" hidden>显示更多</button>
+</main>
+<footer hidden><span id="now" role="status"></span><audio controls preload="none"></audio><button id="close">关闭</button></footer>
+<script type="application/json" id="data">__CLUES__</script>
+<script>
+"use strict";
+const $=s=>document.querySelector(s);
+const data=JSON.parse($("#data").textContent);
+const entries=[], groups=new Set();
+const fmt=t=>String(Math.floor(t/60)).padStart(2,"0")+":"+String(Math.floor(t%60)).padStart(2,"0");
+const norm=s=>s.normalize("NFKC").toLowerCase().replace(/\s+/g,"");
+function add(parent,tag,text,cls){
+  const el=document.createElement(tag);
+  if(cls)el.className=cls;
+  el.textContent=text;
+  parent.append(el);
+  return el;
+}
+function label(k){
+  return k.replace(/^(\d{4}-\d{2}-\d{2})-(\d{2})(\d{2})-\d+$/,"$1 $2:$3");
+}
+const source={segments:"采用的转写",blocks:"仅片段行",official:"仅平台字幕"};
+let usable=0;
+for(const item of data.lessons){
+  const k=item.lesson;
+  if(item.lines)usable++;
+  add($("#sources"),"p",[label(k),source[item.source]||"无有效时间轴",item.lines+" 行",item.hits.length+" 处",...item.issues].join(" · "));
+  $("#lesson").add(new Option(label(k)+" ("+item.hits.length+")",k));
+  for(const h of item.hits){
+    h.labels.forEach(x=>groups.add(x));
+    const text=[...h.before,...h.matched,...h.after].map(r=>r.text).join("");
+    entries.push({item,h,search:norm(text),match:norm(h.matched.map(r=>r.text).join(""))});
+  }
+}
+for(const label of [...groups].sort())$("#group").add(new Option(label,label));
+$("#coverage").textContent="本地目录与失败记录共 "+data.lessons.length+" 节，含有效转写 "+usable+" 节。共 "+entries.length+" 处命中。";
+$("#mode").textContent=(data.only?"只查自选词":"按内置提示词检索")+(data.terms.length?" · "+data.terms.join("、"):"")+"。显示前后各 "+data.context+" 秒内相交的完整转写行。时间从每节课开头计算。";
+const sound=$("audio");
+let selected,shown=0,active;
+function listen(item,t,button){
+  if(active)active.classList.remove("active");
+  active=button;
+  active.classList.add("active");
+  $("footer").hidden=false;
+  $("#now").textContent=label(item.lesson)+" · "+fmt(t);
+  const path="lessons/"+encodeURIComponent(item.lesson)+"/audio.m4a";
+  if(sound.getAttribute("src")!==path)sound.src=path;
+  sound.currentTime=t;
+  sound.play().catch(e=>{if(e.name!=="AbortError")$("#now").textContent="请检查本地录音和浏览器播放权限。"});
+}
+$("#close").onclick=()=>{sound.pause();$("footer").hidden=true;if(active)active.classList.remove("active")};
+function show(){
+  const stop=Math.min(shown+20,selected.length);
+  for(;shown<stop;shown++){
+    const {item,h}=selected[shown];
+    const card=add($("#cards"),"article",""),top=add(card,"div","");
+    add(top,"h2",label(item.lesson)+"　"+fmt(h.start)+"–"+fmt(h.end));
+    if(item.audio){
+      for(const [label,t] of [["从前文听",Math.max(0,h.start-data.context)],["听命中行",h.start]]){
+        const button=add(top,"button",label);
+        button.onclick=()=>listen(item,t,button);
+      }
+    }else add(top,"span","缺本地录音","meta");
+    add(card,"p",h.labels.join(" · ")+"　/　"+h.terms.join("、"),"meta");
+    if(item.issues.length)add(card,"p",item.issues.join(" · "),"meta");
+    for(const list of [h.before,h.matched,h.after]){
+      for(const r of list){
+        const row=add(card,"div","",list===h.matched?"row focus":"row");
+        const time=add(row,item.audio?"button":"time",fmt(r.start));
+        if(item.audio){
+          time.onclick=()=>listen(item,r.start,time);
+          time.setAttribute("aria-label","听本行 "+fmt(r.start));
+        }
+        time.title=r.start+"–"+r.end+" 秒";
+        add(row,"span",r.text);
+      }
+    }
+    const pos=h.matched.map(r=>(r.block?r.block+" · ":"")+r.start+"–"+r.end+" 秒");
+    add(card,"p",pos.join("　/　")+(pos.length>1?"　跨行检索，请分行核对原文。":""),"meta");
+  }
+  $("#more").hidden=shown>=selected.length;
+}
+function filter(){
+  const k=$("#lesson").value,g=$("#group").value,q=norm($("#q").value);
+  selected=entries.filter(x=>(!k||k===x.item.lesson)&&(!g||x.h.labels.includes(g))&&($("#context").checked?x.search:x.match).includes(q));
+  $("#q").placeholder=$("#context").checked?"在结果和前后文中再查":"在命中行中再查";
+  $("#count").textContent=selected.length?"筛选后共 "+selected.length+" 处":"没有匹配。清空筛选或换词再查，不能由此推断免考。";
+  $("#cards").replaceChildren();shown=0;show();
+}
+$("#more").onclick=show;
+for(const el of document.querySelectorAll("input,select"))el.oninput=filter;
+filter();
+</script>
+</html>

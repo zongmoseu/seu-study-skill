@@ -2,7 +2,8 @@ import os
 import sys
 import tempfile
 import unittest
-from contextlib import chdir
+from contextlib import chdir, redirect_stdout
+from io import StringIO
 from pathlib import Path
 from unittest.mock import patch
 
@@ -27,6 +28,55 @@ class CloudLauncher(unittest.TestCase):
             patch.object(Path, "home", return_value=Path.cwd()),
         ):
             sample.sample()
+
+    def test_teachers_without_name_or_media(self):
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            chdir(tmp),
+            patch.dict(os.environ, {}),
+            patch.object(Path, "home", return_value=Path.cwd()),
+            patch.object(sys, "argv", ["sample.py", "示例", "--teachers"]),
+            patch.object(CourseService, "_http", return_value=FakeCampus()),
+            patch.object(CourseService, "authorize", return_value={"status": "authorized"}),
+            patch.object(CourseService, "_lessons") as lessons,
+            patch.object(campus, "capture") as capture,
+            patch("builtins.input", side_effect=AssertionError("unexpected teacher prompt")),
+            redirect_stdout(StringIO()) as out,
+        ):
+            sample.sample()
+            lessons.assert_not_called()
+            capture.assert_not_called()
+            self.assertFalse(Path("data").exists())
+            self.assertIn("王老师 --class-id 234", out.getvalue())
+            self.assertIn("张老师 --class-id 235", out.getvalue())
+
+    def test_teachers_groups_co_teaching_only_on_exact_course(self):
+        rows = [
+            {"title": "装箱", "teacher": "甲、乙", "teclId": 1},
+            {"title": "装箱", "teacher": "乙, 丙", "teclId": 1},
+            {"title": "装箱实践", "teacher": "丁", "teclId": 2},
+            {"title": "装箱", "teacher": "甲", "teclId": 3},
+        ]
+        with patch.object(campus, "service") as provider, redirect_stdout(StringIO()) as out:
+            srv = provider.return_value
+            srv._search.return_value = (rows, {"found": True, "selectedSemester": "模拟学期"})
+            sample.list_teachers("装箱", "模拟学期")
+            self.assertIn("甲、乙、丙 --class-id 1", out.getvalue())
+            self.assertNotIn("丁", out.getvalue())
+            self.assertEqual(out.getvalue().count("--class-id"), 2)
+            self.assertEqual(srv._search.call_args.args[1:], ("装箱", "模拟学期"))
+            srv._lessons.assert_not_called()
+            with self.assertRaises(ValueError):
+                sample.list_teachers("别的课", "模拟学期")
+            srv._search.return_value = ([], {"found": False})
+            with self.assertRaises(ValueError):
+                sample.list_teachers("装箱", "其他学期")
+
+    def test_teachers_does_not_expand_explicit_filter(self):
+        with patch.object(campus, "service") as provider:
+            with self.assertRaises(ValueError):
+                self.launch("--teachers")
+            provider.assert_not_called()
 
     def test_list_is_read_only_for_courses(self):
         with (

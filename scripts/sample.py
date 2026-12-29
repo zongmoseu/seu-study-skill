@@ -73,6 +73,7 @@ def sample():
         "--doctor", action="store_true", help="检查云课堂网络与浏览器，不读取登录态"
     )
     parser.add_argument("--root", type=Path, help="指定独立的课程输出目录")
+    action.add_argument("--teachers", action="store_true", help="只列出同名课程教师与教学班")
     action.add_argument("--list", action="store_true", help="只列出云课堂课次，不下载")
     action.add_argument(
         "--semester", action="store_true", help="获取选定学期全部已发布课次，重跑可续传"
@@ -91,6 +92,11 @@ def sample():
         with campus_network(args.campus_interface) as config:
             return diagnose(config)
     course = (args.course or input("课程全名 ")).strip()
+    if args.teachers:
+        if not course or args.teacher or args.class_id:
+            raise ValueError("--teachers 只需课程全名，不指定教师或教学班")
+        with campus_network(args.campus_interface):
+            return list_teachers(course, args.term)
     teacher = (args.teacher or input("授课教师 ")).strip()
     if not course or not teacher:
         raise ValueError("课程全名和授课教师不能为空")
@@ -108,6 +114,30 @@ def sample():
                 print("学期总览", root / "overview.html")
             return
         single_lesson(course, teacher, args)
+
+
+def list_teachers(course, term):
+    """Read the exact course roster only. No lesson, subtitle or playback requests."""
+    from campus import service
+    from connection import retry_read
+
+    srv = service(True)
+    with srv._http() as client:
+        rows, info = retry_read(srv._search, client, course, term)
+    if not info["found"]:
+        raise ValueError("学期未确定，请用 --term 指定学期")
+    classes = {}
+    for item in rows:
+        if item["title"].strip().casefold() == course.casefold():
+            teachers = classes.setdefault(str(item["teclId"]), [])
+            for name in re.split(r"[,，、]", item["teacher"] or ""):
+                if name.strip() and name.strip() not in teachers:
+                    teachers.append(name.strip())
+    if not classes:
+        raise ValueError("没有同名课程，请核对课程全名和学期")
+    print(info["selectedSemester"], course, len(classes), "个教学班，录音可用性待核实")
+    for key, names in classes.items():
+        print("、".join(names) or "教师待核", "--class-id", key)
 
 
 def single_lesson(course, teacher, args):

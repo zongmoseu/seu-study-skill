@@ -636,6 +636,10 @@ def main():
     mode.add_argument("--endpoint")
     q.add_argument("--id")
     q.add_argument("--limit", type=int)
+    q = sub.add_parser("exam-clues", help="只检索本班录音转写，生成本地考点回听清单")
+    q.add_argument("--term", action="append", default=[], help="补充短语，可多次指定")
+    q.add_argument("--only-terms", action="store_true", help="只搜自选短语")
+    q.add_argument("--context", type=int, default=30, help="命中前后的秒数，默认 30，最大 300")
     q = sub.add_parser("search")
     q.add_argument("query")
     q.add_argument("--limit", type=int, default=6)
@@ -651,6 +655,10 @@ def main():
         if not (d / "audio.m4a").is_file():
             raise ValueError("未找到该课次的录音")
         prepare(d, video=a.screen, model=a.model)
+    if a.cmd == "exam-clues":
+        from exam_clues import report
+
+        return report(root, a.term, a.only_terms, a.context)
     if a.cmd == "search":
         return search(root, a.query, a.limit, a.fuzzy)
     if a.cmd == "fetch":
